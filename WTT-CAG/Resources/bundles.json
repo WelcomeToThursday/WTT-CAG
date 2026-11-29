@@ -425,12 +425,12 @@
     {
       "key": "Bodywear/armoredRigs/LV120/item_equipment_spiritus_lv120_goons.bundle",
       "dependencyKeys": [
-        "assets/content/items/mods/magazines/mag_stanag_troy_battlemag_556x45_30.bundle",
+        "assets/commonassets/physics/physicsmaterials.bundle",
         "assets/content/items/equipment/armor_ss_precision_boss_big_pipe/item_equipment_rig_boss_big_pipe.bundle",
-        "cubemaps",
+        "assets/content/items/mods/magazines/mag_stanag_troy_battlemag_556x45_30.bundle",
         "shaders",
-        "assets/content/items/equipment/rig_jpc_first_gen_mil_spec_v1/item_equipment_rig_jpc_first_gen_mil_spec_v1.bundle",
-        "assets/commonassets/physics/physicsmaterials.bundle"
+        "cubemaps",
+        "assets/content/items/equipment/rig_jpc_first_gen_mil_spec_v1/item_equipment_rig_jpc_first_gen_mil_spec_v1.bundle"
       ]
     },
     {
@@ -555,10 +555,10 @@
     {
       "key": "Bodywear/armoredRigs/TV110/cr_wartech_tv110_raider.bundle",
       "dependencyKeys": [
-        "assets/content/items/mods/magazines/mag_ak_izhmash_ak12_std_545x39_30.bundle",
-        "cubemaps",
         "shaders",
-        "assets/content/items/mods/magazines/mag_ak74_izhmash_6l23_545x39_30.bundle"
+        "cubemaps",
+        "assets/content/items/mods/magazines/mag_ak74_izhmash_6l23_545x39_30.bundle",
+        "assets/content/items/mods/magazines/mag_ak_izhmash_ak12_std_545x39_30.bundle"
       ]
     },
     {
