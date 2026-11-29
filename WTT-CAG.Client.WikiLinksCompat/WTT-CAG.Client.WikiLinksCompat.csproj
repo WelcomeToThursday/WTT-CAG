@@ -3,7 +3,7 @@
     <PropertyGroup>
         <PluginGuid>com.wtt.cag.wikilinks</PluginGuid>
         <PluginName>WTT-CAG.Wikilinks</PluginName>
-        <Version>1.1.0</Version>
+        <Version>1.1.1</Version>
         <Authors>ProbablyEukyre</Authors>
         <RootNamespace>WTT_CAG.Client.WikiLinksCompat</RootNamespace>
         <PackageId>$(PluginName)</PackageId>

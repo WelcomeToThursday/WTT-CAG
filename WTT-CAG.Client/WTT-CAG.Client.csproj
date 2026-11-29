@@ -3,7 +3,7 @@
     <PropertyGroup>
         <PluginGuid>com.wtt.cag</PluginGuid>
         <PluginName>WTT-CAG</PluginName>
-        <Version>1.1.0</Version>
+        <Version>1.1.1</Version>
         <Authors>ProbablyEukyre</Authors>
         <RootNamespace>WTT-CAG.Client</RootNamespace>
         <PackageId>$(PluginName)</PackageId>
