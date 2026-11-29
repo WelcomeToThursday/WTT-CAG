@@ -33,19 +33,22 @@ public class BaseGameItemEdits(
                 case "5a16b8a9fcdbcb00165aa6ca":
                     ModifySlotFilters(item, 0, 0, [
                         "6974ce066e50d4be623b8d9b",
-                        "6974cf52ee1fb8a0683b8d9d"
+                        "6974cf52ee1fb8a0683b8d9d",
+                        "6af8bebd979735ba4efe9805"
                     ]);
                     break; //Pushing DTNVGs to TATM mount
                 case "689dbded6c7e684817080c29":
                     ModifySlotFilters(item, 0, 0, [
                         "6974ce066e50d4be623b8d9b",
-                        "6974cf52ee1fb8a0683b8d9d"
+                        "6974cf52ee1fb8a0683b8d9d",
+                        "6af8bebd979735ba4efe9805"
                     ]);
                     break; //Pushing DTNVGs to Black Wilcox
                 case "689b8883b49f27df1c0873f8":
                     ModifySlotFilters(item, 0, 0, [
                         "6974ce066e50d4be623b8d9b",
-                        "6974cf52ee1fb8a0683b8d9d"
+                        "6974cf52ee1fb8a0683b8d9d",
+                        "6af8bebd979735ba4efe9805"
                     ]);
                     break; //Pushing DTNVGs to Tan Wilcox
                 case "5f60b34a41e30a4ab12a6947":
