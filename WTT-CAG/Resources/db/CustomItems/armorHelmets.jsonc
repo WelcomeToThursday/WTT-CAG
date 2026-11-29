@@ -2236,15 +2236,16 @@
         {
           "_id": "697e409beae5371ec7411c8f",
           "_mergeSlotWithChildren": false,
-          "_name": "mod_nvg",
+          "_name": "mod_equipment",
           "_parent": "697e3ac6cd228eab70411c78",
           "_props": {
             "filters": [
               {
                 "Filter": [
-                  "5a16b8a9fcdbcb00165aa6ca"
+                  "6b0bb2490c83300302671fdf"
                 ],
-                "Shift": 0
+                "Shift": 0,
+                "locked": true
               }
             ]
           },
@@ -2342,7 +2343,7 @@
       "en": {
         "name": "Ulbrichts F1000H high-cut ballistic helmet (Ranger Green)",
         "shortName": "F1000H",
-        "description": "The F1000H is a high-cut ballistic helmet from Ulbrichts' OPTIO series of helmet, made from a Titanium-Aramid hybrid to reduce backface deformation on impacts. These helmets are rated to withstand 7.62x39mm with the optional protective plate. Manufactured by Ulbrichts. Ranger Green versions."
+        "description": "The F1000H is a high-cut ballistic helmet from Ulbrichts' OPTIO series of helmet, made from a Titanium-Aramid hybrid to reduce backface deformation on impacts as well as a built-in ballistic visor. These helmets are rated to withstand 7.62x39mm with the optional protective plate. Manufactured by Ulbrichts. Ranger Green versions."
       }
     },
     "addtoInventorySlots": [
@@ -2399,6 +2400,12 @@
             "_id": "69c866f21ca228702b7e7245",
             "_tpl": "69c8679c04170dc4867e7247",
             "slotId": "Helmet_back",
+            "parentId": "69c865cd81348b76bc7e723f"
+          },
+          {
+            "_id": "6b0bbbd7eee65324cc671fe0",
+            "_tpl": "6b0bb2490c83300302671fdf",
+            "slotId": "mod_equipment",
             "parentId": "69c865cd81348b76bc7e723f"
           }
         ],

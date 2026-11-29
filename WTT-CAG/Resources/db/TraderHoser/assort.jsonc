@@ -2362,6 +2362,12 @@
                           "slotId": "Helmet_back",
                           "parentId": "69653b6560fcf0a0300ac5ab"
                         },
+                        {
+                          "_id": "6b0bbc2119d67510cf671fe1",
+                          "_tpl": "6b0bb2490c83300302671fdf",
+                          "slotId": "mod_equipment",
+                          "parentId": "69653b6560fcf0a0300ac5ab"
+                        },
     
     
         {

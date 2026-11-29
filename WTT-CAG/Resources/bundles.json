@@ -221,7 +221,7 @@
       "dependencyKeys": [
         "shaders",
         "cubemaps",
-        "content/items/equipment/rig_plateminus_extreme/item_equipment_armor_plateminus_extreme.bundle",
+        "assets/content/items/equipment/rig_plateminus_extreme/item_equipment_armor_plateminus_extreme.bundle",
         "assets/content/items/equipment/rig_jpc_first_gen_mil_spec_v1/item_equipment_rig_jpc_first_gen_mil_spec_v1.bundle"
       ]
     },
@@ -1777,6 +1777,13 @@
       "dependencyKeys": [
         "shaders",
         "cubemaps"
+      ]
+    },
+    {
+      "key": "Headwear/helmets/f1000h/helmet_ulbrichts_visor_f1000h.bundle",
+      "dependencyKeys": [
+        "cubemaps",
+        "shaders"
       ]
     },
     {

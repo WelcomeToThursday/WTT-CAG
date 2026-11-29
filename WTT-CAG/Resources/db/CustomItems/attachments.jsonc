@@ -2880,5 +2880,45 @@
     "addWeaponPreset": false,
     "weaponPresets": [],
     "traders": {}
+  },
+  "6b0bb2490c83300302671fdf": { // F1000H helmet
+    "itemTplToClone": "5a16b7e1fcdbcb00165aa6c9",
+    "parentId": "57bef4c42459772e8d35a53b",
+    "handbookParentId": "5b5f704686f77447ec5d76d7",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Headwear/helmets/f1000h/helmet_ulbrichts_visor_f1000h.bundle",
+        "rcid": ""
+      },
+      "CanSellOnRagfair": false,
+      "addtoItemBlacklist": true
+    },
+    "locales": {
+      "en": {
+        "name": "Ulbrichts F1000H face shield",
+        "shortName": "VISOR",
+        "description": "how the fuck you seein this twin (DONT YOU DARE TRANSLATE THIS SHI)"
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false,
+    "modSlot": [],
+    "addtoTraders": false,
+    "fleaPriceRoubles": 999999,
+    "handbookPriceRoubles": 45450,
+    "addtoStaticLootContainers": true,
+    "staticLootContainers": [
+      {
+        "containerName": "LOOTCONTAINER_AIRDROP_WEAPON_CRATE",
+        "probability": 7
+      },
+      {
+        "containerName": "LOOTCONTAINER_WEAPON_BOX_4X4",
+        "probability": 6
+      }
+    ],
+    "addWeaponPreset": false,
+    "weaponPresets": [],
+    "traders": {}
   }
 }
