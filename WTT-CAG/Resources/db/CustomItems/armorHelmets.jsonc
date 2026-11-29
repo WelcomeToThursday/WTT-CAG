@@ -1415,6 +1415,10 @@
         "path": "Headwear/helmets/mich_2000/mich2000_blk.bundle",
         "rcid": ""
       },
+      "ConflictingItems": [
+        "5f60cd6cf2bcbb675b00dac6",
+        "5c165d832e2216398b5a7e36"
+      ],
       "Weight": 1.6,
       "Height": 2,
       "Width": 2,
@@ -2714,6 +2718,10 @@
         "path": "Headwear/helmets/batlskin_cobra/helmet_batlskin_cobra_tan.bundle",
         "rcid": ""
       },
+      "ConflictingItems": [
+        "5f60cd6cf2bcbb675b00dac6",
+        "5c165d832e2216398b5a7e36"
+      ],
       "CanSellOnRagfair": true,
       "Weight": 1.306,
       "Height": 2,
@@ -2996,6 +3004,9 @@
         "path": "Headwear/helmets/tc500/helmet_msa_gallet_tc500_blk.bundle",
         "rcid": ""
       },
+      "ConflictingItems": [
+        "5f60cd6cf2bcbb675b00dac6"
+      ],
       "CanSellOnRagfair": true,
       "Weight": 1.306,
       "Height": 2,
@@ -5959,7 +5970,10 @@
         "rcid": ""
       },
       "Name": "helmet_opscore_sentry_blk",
-      "ConflictingItems": [],
+      "ConflictingItems": [
+        "5f60cd6cf2bcbb675b00dac6",
+        "5c165d832e2216398b5a7e36"
+      ],
       "Weight": 1.17,
       "mousePenalty": -3,
       "speedPenaltyPercent": 0,

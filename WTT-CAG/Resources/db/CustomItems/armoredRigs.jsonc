@@ -5603,7 +5603,7 @@
       "en": {
         "name": "WARTECH TV-119 Slick plate carrier (A-TACS FG)",
         "shortName": "TV-119",
-        "description": "A customised TV-119 plate carrier, featuring groin armor and radio systems. Modified by a renowned BEAR PMC known as \"Okhotnik\". Manufactured by WARTECH. MultiCam version."
+        "description": "A customised TV-119 plate carrier, featuring groin armor and radio systems. Modified by a renowned BEAR PMC known as \"Okhotnik\". Manufactured by WARTECH. Version customised by BEAR SOF operator \"Okhotnik\"."
       }
     },
     "addtoInventorySlots": [],
@@ -13254,14 +13254,14 @@
             }
           },
           {
-            "_id": "6ac04e8eb054e9717f6a2b7e",
-            "_tpl": "68a5f30248f18317750ab20b",
+            "_id": "6b0bc5c6ae025db79e671fe5",
+            "_tpl": "66b8b217c5d72b02774887b4",
             "parentId": "6ac04e88045e97587f6a2b7b",
             "slotId": "Soft_armor_front"
           },
           {
-            "_id": "6ac04e8f34e9a82edc6a2b7f",
-            "_tpl": "68a5f3a348f18317750ab4be",
+            "_id": "6b0bc5c530419f4a58671fe4",
+            "_tpl": "66b8b20c5891c84aab75cb96",
             "parentId": "6ac04e88045e97587f6a2b7b",
             "slotId": "Soft_armor_back"
           },
