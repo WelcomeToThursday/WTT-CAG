@@ -1,0 +1,50 @@
+﻿{
+  "chances": {
+    "equipment": {
+      "ArmBand": 0,
+      "ArmorVest": 16,
+      "Backpack": 37,
+      "Earpiece": 34,
+      "Eyewear": 72,
+      "FaceCover": 68,
+      "Headwear": 81,
+      "Holster": 100,
+      "TacticalVest": 100
+    },
+    "equipmentMods": {
+      "back_plate": 100,
+      "front_plate": 100,
+      "left_side_plate": 4,
+      "mod_equipment": 3,
+      "mod_equipment_000": 4,
+      "mod_equipment_001": 0,
+      "mod_equipment_002": 3,
+      "mod_mount": 0,
+      "mod_nvg": 6,
+      "right_side_plate": 4
+    }
+  },
+  "inventory": {
+    "equipment": {
+      "TacticalVest": {
+        "6b0bd83e795ca997f6bff4e3": 4000
+      }
+    }
+  },
+  "mods": {
+    "6b0bd83e795ca997f6bff4e3": {
+      "Back_plate": [
+        "6a9228c5d3830f24b7d467dd"
+      ],
+      "Front_plate": [
+        "6a9228c5d3830f24b7d467dd"
+      ],
+      "Soft_armor_back": [
+        "6570df9c615f54368b04fca9"
+      ],
+      "Soft_armor_front": [
+        "6570df294cc0d2ab1e05ed74"
+      ]
+    }
+  }
+}

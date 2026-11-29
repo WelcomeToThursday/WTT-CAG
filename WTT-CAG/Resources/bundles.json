@@ -553,6 +553,15 @@
       ]
     },
     {
+      "key": "Bodywear/armoredRigs/TV110/cr_wartech_tv110_raider.bundle",
+      "dependencyKeys": [
+        "assets/content/items/mods/magazines/mag_ak_izhmash_ak12_std_545x39_30.bundle",
+        "cubemaps",
+        "shaders",
+        "assets/content/items/mods/magazines/mag_ak74_izhmash_6l23_545x39_30.bundle"
+      ]
+    },
+    {
       "key": "Bodywear/armoredRigs/TV110/rig_tv110_omon_blk.bundle",
       "dependencyKeys": [
         "assets/content/items/mods/magazines/mag_ak_izhmash_ak103_std_762x39_30.bundle",

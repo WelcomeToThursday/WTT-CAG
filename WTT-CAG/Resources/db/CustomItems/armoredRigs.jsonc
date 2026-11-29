@@ -16439,5 +16439,80 @@
         "_type": "Preset"
       }
     ]
+  },
+  "6b0bd83e795ca997f6bff4e3": { //WARTECH TV-110 plate carrier (Raider Kit)
+    "itemTplToClone": "5c0e746986f7741453628fe5",
+    "parentId": "5448e5284bdc2dcb718b4567",
+    "handbookParentId": "5b5f6f8786f77447ed563642",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Bodywear/armoredRigs/TV110/cr_wartech_tv110_raider.bundle",
+        "rcid": ""
+      },
+      "ExaminedByDefault": false
+    },
+    "locales": {
+      "en": {
+        "name": "WARTECH TV-110 plate carrier (Raider Edition)",
+        "shortName": "TV-110 RE",
+        "description": "The LBS TV-110 plate carrier equipped with a set of pouches. Manufactured by WARTECH. Version commonly found on Raiders."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false,
+    "modSlot": [],
+    "addtoTraders": false,
+    "traders": {},
+    "fleaPriceRoubles": 83958,
+    "handbookPriceRoubles": 9452,
+    "addtoStaticLootContainers": false,
+    "staticLootContainers": [],
+    "addWeaponPreset": true,
+    "weaponPresets": [
+      {
+        "_changeWeaponName": false,
+        "_encyclopedia": "6b0bd83e795ca997f6bff4e3",
+        "_id": "6b0bd870111a0ca315bff4e4",
+        "_items": [
+          {
+            "_id": "6b0bd873a463ef678dbff4e5",
+            "_tpl": "6b0bd83e795ca997f6bff4e3",
+            "upd": {
+              "Repairable": {
+                "MaxDurability": 100,
+                "Durability": 100
+              }
+            }
+          },
+          {
+            "_id": "6b0bd87908479a9c47bff4e6",
+            "_tpl": "656fa0fb498d1b7e3e071d9c",
+            "slotId": "Front_plate",
+            "parentId": "6b0bd873a463ef678dbff4e5"
+          },
+          {
+            "_id": "6b0bd8794eab48e8c5bff4e7",
+            "_tpl": "656fa0fb498d1b7e3e071d9c",
+            "slotId": "Back_plate",
+            "parentId": "6b0bd873a463ef678dbff4e5"
+          },
+          {
+            "_id": "6b0bd87a65cf51b6dbbff4e8",
+            "_tpl": "6570df294cc0d2ab1e05ed74",
+            "slotId": "Soft_armor_front",
+            "parentId": "6b0bd873a463ef678dbff4e5"
+          },
+          {
+            "_id": "6b0bd87ab2e31ea2a3bff4e9",
+            "_tpl": "6570df9c615f54368b04fca9",
+            "slotId": "Soft_armor_back",
+            "parentId": "6b0bd873a463ef678dbff4e5"
+          }
+        ],
+        "_name": "Vest TV110 Raiders Stock Preset",
+        "_parent": "6b0bd873a463ef678dbff4e5",
+        "_type": "Preset"
+      }
+    ]
   }
 }
