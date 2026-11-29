@@ -619,13 +619,13 @@
             }
           },
           {
-            "_id": "69557473869533fe03d8e2ae",
+            "_id": "6b0bc2a78a2fb96193671fe2",
             "_tpl": "695573f047936dde03d8e2ab",
             "slotId": "Helmet_top",
             "parentId": "6955746e162379a60ad8e2ad"
           },
           {
-            "_id": "6955747444e938309ed8e2af",
+            "_id": "6b0bc2a8f2cba6e673671fe3",
             "_tpl": "6955743c3cc456ac9fd8e2ac",
             "slotId": "Helmet_back",
             "parentId": "6955746e162379a60ad8e2ad"
