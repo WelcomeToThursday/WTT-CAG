@@ -1792,5 +1792,359 @@
         "_type": "Preset"
       }
     ]
+  },
+  "6b1065bce5c3dc9b43d78daa": { // Crye Precision LV-MBAV slick plate carrier (Ranger Green, Punisher)
+    "itemTplToClone": "5e4abb5086f77406975c9342",
+    "parentId": "5448e54d4bdc2dcc718b4568",
+    "handbookParentId": "5b5f701386f774093f2ecf0f",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Bodywear/bodyArmor/mbav/crye_mbav_slick_punisher.bundle",
+        "rcid": ""
+      },
+      "Name": "crye_mbav_slick_punisher",
+      "Weight": 1.45,
+      "Width": 3,
+      "Height": 3,
+      "mousePenalty": -1,
+      "speedPenaltyPercent": -1,
+      "weaponErgonomicPenalty": -1,
+      "Grids": [],
+      "Slots": [
+        {
+          "_id": "6b1065bd0d8fb93023e9bb0b",
+          "_mergeSlotWithChildren": true,
+          "_name": "Front_plate",
+          "_parent": "6b1065bce5c3dc9b43d78daa",
+          "_props": {
+            "filters": [
+              {
+                "Filter": [
+                  "656f9d5900d62bcd2e02407c",
+                  "656fa8d700d62bcd2e024084",
+                  "656fa99800d62bcd2e024088",
+                  "656fae5f7c2d57afe200c0d7",
+                  "656faf0ca0dce000a2020f77",
+                  "656fa0fb498d1b7e3e071d9c",
+                  "656fafe3498d1b7e3e071da4",
+                  "656fa76500d62bcd2e024080",
+                  "656fad8c498d1b7e3e071da0",
+                  "656fa25e94b480b8a500c0e0",
+                  "656fa61e94b480b8a500c0e8",
+                  "656fb21fa0dce000a2020f7c",
+                  "656fac30c6baea13cd07e10c",
+                  "656fb0bd7c2d57afe200c0dc",
+                  "656f9fa0498d1b7e3e071d98",
+                  "656fa53d94b480b8a500c0e4",
+                  "65573fa5655447403702a816",
+                  "64afc71497cf3a403c01ff38",
+                  "655746010177119f4a097ff7",
+                  "64afdcb83efdfea28601d041"
+                ],
+                "Plate": "655746010177119f4a097ff7",
+                "armorColliders": [],
+                "armorPlateColliders": [
+                  "Plate_Granit_SAPI_chest"
+                ],
+                "bluntDamageReduceFromSoftArmor": true,
+                "locked": false
+              }
+            ]
+          },
+          "_proto": "64479fdf9731c8fadc0642c1",
+          "_required": false
+        },
+        {
+          "_id": "6b1065be92767eb124294232",
+          "_mergeSlotWithChildren": true,
+          "_name": "Back_plate",
+          "_parent": "6b1065bce5c3dc9b43d78daa",
+          "_props": {
+            "filters": [
+              {
+                "Filter": [
+                  "656f9d5900d62bcd2e02407c",
+                  "656fa8d700d62bcd2e024084",
+                  "656fa99800d62bcd2e024088",
+                  "656fae5f7c2d57afe200c0d7",
+                  "656faf0ca0dce000a2020f77",
+                  "656fa0fb498d1b7e3e071d9c",
+                  "656fafe3498d1b7e3e071da4",
+                  "656fa76500d62bcd2e024080",
+                  "656fad8c498d1b7e3e071da0",
+                  "656fa25e94b480b8a500c0e0",
+                  "656fa61e94b480b8a500c0e8",
+                  "656fb21fa0dce000a2020f7c",
+                  "656fac30c6baea13cd07e10c",
+                  "656fb0bd7c2d57afe200c0dc",
+                  "656f9fa0498d1b7e3e071d98",
+                  "656fa53d94b480b8a500c0e4",
+                  "65573fa5655447403702a816",
+                  "64afc71497cf3a403c01ff38",
+                  "655746010177119f4a097ff7",
+                  "64afdcb83efdfea28601d041"
+                ],
+                "Plate": "655746010177119f4a097ff7",
+                "armorColliders": [],
+                "armorPlateColliders": [
+                  "Plate_Granit_SAPI_back"
+                ],
+                "bluntDamageReduceFromSoftArmor": true,
+                "locked": false
+              }
+            ]
+          },
+          "_proto": "64479fdf9731c8fadc0642c1",
+          "_required": false
+        },
+        {
+          "_id": "6b1065bfd2c809063467fc38",
+          "_mergeSlotWithChildren": true,
+          "_name": "Soft_armor_left",
+          "_parent": "6b1065bce5c3dc9b43d78daa",
+          "_props": {
+            "filters": [
+              {
+                "Filter": [
+                  "6b10accd410706ec25ea8a06"
+                ],
+                "Plate": "6b10accd410706ec25ea8a06",
+                "armorColliders": [
+                  "LeftSideChestDown"
+                ],
+                "armorPlateColliders": [],
+                "bluntDamageReduceFromSoftArmor": false,
+                "locked": true
+              }
+            ]
+          },
+          "_proto": "64479fdf9731c8fadc0642c1",
+          "_required": true
+        },
+        {
+          "_id": "6b1065c0653efe56d8c70033",
+          "_mergeSlotWithChildren": true,
+          "_name": "soft_armor_right",
+          "_parent": "6b1065bce5c3dc9b43d78daa",
+          "_props": {
+            "filters": [
+              {
+                "Filter": [
+                  "6b10acce0963f32cf6d1f4ef"
+                ],
+                "Plate": "6b10acce0963f32cf6d1f4ef",
+                "armorColliders": [
+                  "RightSideChestDown"
+                ],
+                "armorPlateColliders": [],
+                "bluntDamageReduceFromSoftArmor": false,
+                "locked": true
+              }
+            ]
+          },
+          "_proto": "64479fdf9731c8fadc0642c1",
+          "_required": true
+        }
+      ]
+    },
+    "locales": {
+      "en": {
+        "name": "Crye Precision LV-MBAV slick plate carrier (Ranger Green)",
+        "shortName": "LV-MBAV",
+        "description": "The Low Visibility Modular Body Armor Vest is a lightweight plate carrier from Crye Precision. This slick setup runs a cummerbund with fixed soft armor on both sides and takes standard front and back plates, with no soft armor behind the plates. A previous owner has spray-painted a Punisher skull across the front. Manufactured by Crye Precision. Ranger Green version."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false,
+    "modSlot": [],
+    "addtoTraders": false,
+    "traders": {},
+    "fleaPriceRoubles": 95000,
+    "handbookPriceRoubles": 24000,
+    "addtoStaticLootContainers": false,
+    "staticLootContainers": [],
+    "addWeaponPreset": true,
+    "weaponPresets": [
+      {
+        "_changeWeaponName": false,
+        "_encyclopedia": "6b1065bce5c3dc9b43d78daa",
+        "_id": "6b1065c9d061f7cb6e5199d0",
+        "_items": [
+          {
+            "_id": "6b1065c4e3c14278b12b0139",
+            "_tpl": "6b1065bce5c3dc9b43d78daa",
+            "upd": {
+              "Repairable": {
+                "MaxDurability": 100,
+                "Durability": 100
+              }
+            }
+          },
+          {
+            "_id": "6b1065c599d8072fcb9ce393",
+            "_tpl": "655746010177119f4a097ff7",
+            "slotId": "Front_plate",
+            "parentId": "6b1065c4e3c14278b12b0139"
+          },
+          {
+            "_id": "6b1065c61197b0ac379538a2",
+            "_tpl": "655746010177119f4a097ff7",
+            "slotId": "Back_plate",
+            "parentId": "6b1065c4e3c14278b12b0139"
+          },
+          {
+            "_id": "6b1065c729149470047793c2",
+            "_tpl": "6b10accd410706ec25ea8a06",
+            "slotId": "Soft_armor_left",
+            "parentId": "6b1065c4e3c14278b12b0139"
+          },
+          {
+            "_id": "6b1065c83015729b0cdf8e15",
+            "_tpl": "6b10acce0963f32cf6d1f4ef",
+            "slotId": "soft_armor_right",
+            "parentId": "6b1065c4e3c14278b12b0139"
+          }
+        ],
+        "_name": "Body Armor LV-MBAV Slick Stock Preset",
+        "_parent": "6b1065c4e3c14278b12b0139",
+        "_type": "Preset"
+      }
+    ]
+  },
+  "6b1065c196556903c807c304": { // Perroz Designs USPC slick plate carrier (CADPAT AR)
+    "itemTplToClone": "5e4abb5086f77406975c9342",
+    "parentId": "5448e54d4bdc2dcc718b4568",
+    "handbookParentId": "5b5f701386f774093f2ecf0f",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Bodywear/bodyArmor/uspc/perroz_uspc_armor_slick.bundle",
+        "rcid": ""
+      },
+      "Name": "perroz_uspc_armor_slick",
+      "Weight": 0.45,
+      "Width": 3,
+      "Height": 3,
+      "mousePenalty": 0,
+      "speedPenaltyPercent": 0,
+      "weaponErgonomicPenalty": 0,
+      "Grids": [],
+      "Slots": [
+        {
+          "_id": "6b1065c2989cbbbd06fd1345",
+          "_mergeSlotWithChildren": true,
+          "_name": "Front_plate",
+          "_parent": "6b1065c196556903c807c304",
+          "_props": {
+            "filters": [
+              {
+                "Filter": [
+                  "656f9d5900d62bcd2e02407c",
+                  "656fa0fb498d1b7e3e071d9c",
+                  "656fa76500d62bcd2e024080",
+                  "656fa25e94b480b8a500c0e0",
+                  "656fa8d700d62bcd2e024084",
+                  "656fa99800d62bcd2e024088",
+                  "656fac30c6baea13cd07e10c",
+                  "656fad8c498d1b7e3e071da0",
+                  "656fae5f7c2d57afe200c0d7"
+                ],
+                "Plate": "656fac30c6baea13cd07e10c",
+                "armorColliders": [],
+                "armorPlateColliders": [
+                  "Plate_Granit_SAPI_chest"
+                ],
+                "bluntDamageReduceFromSoftArmor": true,
+                "locked": false
+              }
+            ]
+          },
+          "_proto": "64479fdf9731c8fadc0642c1",
+          "_required": false
+        },
+        {
+          "_id": "6b1065c39a38c121529159ec",
+          "_mergeSlotWithChildren": true,
+          "_name": "Back_plate",
+          "_parent": "6b1065c196556903c807c304",
+          "_props": {
+            "filters": [
+              {
+                "Filter": [
+                  "656f9d5900d62bcd2e02407c",
+                  "656fa0fb498d1b7e3e071d9c",
+                  "656fa76500d62bcd2e024080",
+                  "656fa25e94b480b8a500c0e0",
+                  "656fa8d700d62bcd2e024084",
+                  "656fa99800d62bcd2e024088",
+                  "656fac30c6baea13cd07e10c",
+                  "656fad8c498d1b7e3e071da0",
+                  "656fae5f7c2d57afe200c0d7"
+                ],
+                "Plate": "656fac30c6baea13cd07e10c",
+                "armorColliders": [],
+                "armorPlateColliders": [
+                  "Plate_Granit_SAPI_back"
+                ],
+                "bluntDamageReduceFromSoftArmor": true,
+                "locked": false
+              }
+            ]
+          },
+          "_proto": "64479fdf9731c8fadc0642c1",
+          "_required": false
+        }
+      ]
+    },
+    "locales": {
+      "en": {
+        "name": "Perroz Designs USPC slick plate carrier (CADPAT AR)",
+        "shortName": "USPC",
+        "description": "An ultralight, stripped-down slick plate carrier built to disappear under a jacket and stay out of the way. The plate bags are cut for low-profile plates only, so it will only take thin steel, titanium and lightweight polyethylene plates. It has no side plate pockets and no soft armor of any kind. Manufactured by Perroz Designs in Canada. CADPAT AR version."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false,
+    "modSlot": [],
+    "addtoTraders": false,
+    "traders": {},
+    "fleaPriceRoubles": 62000,
+    "handbookPriceRoubles": 15000,
+    "addtoStaticLootContainers": false,
+    "staticLootContainers": [],
+    "addWeaponPreset": true,
+    "weaponPresets": [
+      {
+        "_changeWeaponName": false,
+        "_encyclopedia": "6b1065c196556903c807c304",
+        "_id": "6b1065cd15ac78bcf195884e",
+        "_items": [
+          {
+            "_id": "6b1065caa24f0f4bbe821ca2",
+            "_tpl": "6b1065c196556903c807c304",
+            "upd": {
+              "Repairable": {
+                "MaxDurability": 100,
+                "Durability": 100
+              }
+            }
+          },
+          {
+            "_id": "6b1065cb9c3f404c9fc44276",
+            "_tpl": "656fac30c6baea13cd07e10c",
+            "slotId": "Front_plate",
+            "parentId": "6b1065caa24f0f4bbe821ca2"
+          },
+          {
+            "_id": "6b1065ccf7387048a37fd5b3",
+            "_tpl": "656fac30c6baea13cd07e10c",
+            "slotId": "Back_plate",
+            "parentId": "6b1065caa24f0f4bbe821ca2"
+          }
+        ],
+        "_name": "Body Armor USPC Stock Preset",
+        "_parent": "6b1065caa24f0f4bbe821ca2",
+        "_type": "Preset"
+      }
+    ]
   }
 }

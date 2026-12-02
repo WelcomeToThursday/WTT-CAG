@@ -1776,5 +1776,75 @@
     "staticLootContainers": [],
     "addWeaponPreset": false,
     "weaponPresets": []
+  },
+  "6b10accd410706ec25ea8a06": { // Crye LV-MBAV cummerbund Left
+    "itemTplToClone": "6575f2649cfdfe416f0399b8",
+    "parentId": "65649eb40bf0ed77b8044453",
+    "handbookParentId": "6564b96a189fe36f356d177c",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "assets/content/items/equipment/armor_plates/soft_armor_left.bundle",
+        "rcid": ""
+      },
+      "Name": "mbav_level3_soft_armor_left",
+      "Durability": 16,
+      "MaxDurability": 16,
+      "armorClass": "3",
+      "armorColliders": [
+        "LeftSideChestDown"
+      ]
+    },
+    "locales": {
+      "en": {
+        "name": "Aramid insert",
+        "shortName": "",
+        "description": "Aramid left cummerbund insert soft armor for the Crye Precision LV-MBAV."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false,
+    "modSlot": [],
+    "addtoTraders": false,
+    "fleaPriceRoubles": 24320,
+    "handbookPriceRoubles": 27770,
+    "addtoStaticLootContainers": false,
+    "staticLootContainers": [],
+    "addWeaponPreset": false,
+    "weaponPresets": []
+  },
+  "6b10acce0963f32cf6d1f4ef": { // Crye LV-MBAV cummerbund Right
+    "itemTplToClone": "6575f26d9c7cad336508e480",
+    "parentId": "65649eb40bf0ed77b8044453",
+    "handbookParentId": "6564b96a189fe36f356d177c",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "assets/content/items/equipment/armor_plates/soft_armor_right.bundle",
+        "rcid": ""
+      },
+      "Name": "mbav_level3_soft_armor_right",
+      "Durability": 16,
+      "MaxDurability": 16,
+      "armorClass": "3",
+      "armorColliders": [
+        "RightSideChestDown"
+      ]
+    },
+    "locales": {
+      "en": {
+        "name": "Aramid insert",
+        "shortName": "",
+        "description": "Aramid right cummerbund insert soft armor for the Crye Precision LV-MBAV."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false,
+    "modSlot": [],
+    "addtoTraders": false,
+    "fleaPriceRoubles": 24320,
+    "handbookPriceRoubles": 27770,
+    "addtoStaticLootContainers": false,
+    "staticLootContainers": [],
+    "addWeaponPreset": false,
+    "weaponPresets": []
   }
 }

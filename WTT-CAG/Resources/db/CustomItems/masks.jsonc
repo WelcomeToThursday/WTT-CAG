@@ -781,5 +781,53 @@
         }
       }
     }
+  },
+  "6b1065ce1b1810edb98edebf": { // Balaclava (A-TACS FG)
+    "itemTplToClone": "572b7f1624597762ae139822",
+    "parentId": "5a341c4686f77469e155819e",
+    "handbookParentId": "5b47574386f77428ca22b32f",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Headwear/masks/balavlava_atacs.bundle",
+        "rcid": ""
+      }
+    },
+    "locales": {
+      "en": {
+        "name": "One-hole balaclava (A-TACS FG)",
+        "shortName": "Balaclava",
+        "description": "A one-hole balaclava with a single opening for the eyes and no mouth opening, leaving only the eyes exposed. A-TACS FG version."
+      }
+    },
+    "addtoInventorySlots": [
+      "FaceCover"
+    ],
+    "addtoModSlots": false,
+    "modSlot": [],
+    "addtoTraders": false,
+    "traders": {},
+    "fleaPriceRoubles": 9000,
+    "handbookPriceRoubles": 3500,
+    "addtoStaticLootContainers": true,
+    "staticLootContainers": [
+      {
+        "containerName": "LOOTCONTAINER_AIRDROP_WEAPON_CRATE",
+        "probability": 15
+      },
+      {
+        "containerName": "LOOTCONTAINER_WEAPON_BOX_4X4",
+        "probability": 20
+      },
+      {
+        "containerName": "LOOTCONTAINER_WEAPON_BOX_5X2",
+        "probability": 5
+      },
+      {
+        "containerName": "LOOTCONTAINER_WEAPON_BOX_6X3",
+        "probability": 1
+      }
+    ],
+    "addWeaponPreset": false,
+    "weaponPresets": []
   }
 }

@@ -954,5 +954,205 @@
     "standing": 0,
     "currencyId": "MONEY_ROUBLES",
     "price": 350000
+  },
+  { // Giena Tactics Alligator cloak over Velocity BOSS Rugby - MultiCam Tropic
+    "type": "top",
+    "suiteId": "6b1065cfc5cdf39f1abfe7fe",
+    "outfitId": "6b1065d09021cc702e4bc5f2",
+    "topId": "6b1065d19b67bd728c173edb",
+    "handsId": "6b1065d2867e0b4741f72777",
+    "locales": {
+      "en": {
+        "name": "Alligator Sniper Cloak (MultiCam Tropic)",
+        "description": "Giena Tactics"
+      }
+    },
+    "topBundlePath": "Clothing/Uppers/leafsuit/gator_mct_top.bundle",
+    "handsBundlePath": "Clothing/Hands/leafsuit/gator_mct_hands.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "loyaltyLevel": 3,
+    "profileLevel": 33,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 300000
+  },
+  { // STALKER leaf suit top - A-TACS FG
+    "type": "top",
+    "suiteId": "6b1065d38965dc9e3fbfd018",
+    "outfitId": "6b1065d461eebd6a834ee380",
+    "topId": "6b1065d509db13b88405a0b5",
+    "handsId": "6b1065d670d6780e7d0af6d3",
+    "locales": {
+      "en": {
+        "name": "Leaf Suit (A-TACS FG)",
+        "description": "STALKER"
+      }
+    },
+    "topBundlePath": "Clothing/Uppers/leafsuit/goblin_atacs.bundle",
+    "handsBundlePath": "Clothing/Hands/leafsuit/goblin_atacs_hands.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "loyaltyLevel": 1,
+    "profileLevel": 10,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 120000
+  },
+  { // STALKER leaf suit top - Oakleaf
+    "type": "top",
+    "suiteId": "6b1065d7f78ae9c278a29e4a",
+    "outfitId": "6b1065d8b00934595e0c6462",
+    "topId": "6b1065d9c1bf7eae39bc9b37",
+    "handsId": "6b1065daf66a1177bc17d54c",
+    "locales": {
+      "en": {
+        "name": "Leaf Suit (Oakleaf)",
+        "description": "STALKER"
+      }
+    },
+    "topBundlePath": "Clothing/Uppers/leafsuit/goblin_oakleaf_top.bundle",
+    "handsBundlePath": "Clothing/Hands/leafsuit/goblin_oakleaf_hands.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "loyaltyLevel": 2,
+    "profileLevel": 18,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 160000
+  },
+  { // STALKER leaf suit pants - A-TACS FG
+    "type": "bottom",
+    "suiteId": "6b1065db1b64ba7dc6f2cf1b",
+    "outfitId": "6b1065dc6e75118e8f889e14",
+    "bottomId": "6b1065ddbc4a9268cca73d25",
+    "locales": {
+      "en": {
+        "name": "Leaf Suit Pants (A-TACS FG)",
+        "description": "STALKER"
+      }
+    },
+    "bottomBundlePath": "Clothing/Lowers/leafsuit/goblin_atacs_pants.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Bear",
+      "Usec"
+    ],
+    "loyaltyLevel": 1,
+    "profileLevel": 10,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 60000,
+    "questRequirements": [],
+    "achievementRequirements": []
+  },
+  { // STALKER leaf suit pants - Oakleaf
+    "type": "bottom",
+    "suiteId": "6b1065dec270f2be9f938438",
+    "outfitId": "6b1065df633ae838ace6ae7d",
+    "bottomId": "6b1065e0ad856c647f499ef7",
+    "locales": {
+      "en": {
+        "name": "Leaf Suit Pants (Oakleaf)",
+        "description": "STALKER"
+      }
+    },
+    "bottomBundlePath": "Clothing/Lowers/leafsuit/goblin_oakleaf_pants.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Bear",
+      "Usec"
+    ],
+    "loyaltyLevel": 2,
+    "profileLevel": 18,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 85000,
+    "questRequirements": [],
+    "achievementRequirements": []
+  },
+  { // Patagonia PCU Level 5 - CADPAT Arctic
+    "type": "top",
+    "suiteId": "6b1065e1673e886309b020c9",
+    "outfitId": "6b1065e20a592a7d7bbe2854",
+    "topId": "6b1065e36f5efaee3d860dd2",
+    "handsId": "6b1065e4fa6beeee3e92e50b",
+    "locales": {
+      "en": {
+        "name": "PCU Level 5 (CADPAT Arctic)",
+        "description": "Patagonia"
+      }
+    },
+    "topBundlePath": "Clothing/Uppers/pcu/pcu_cadpat_a.bundle",
+    "handsBundlePath": "Clothing/Hands/pcu/pcu_cadpat_a_hands.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "loyaltyLevel": 2,
+    "profileLevel": 24,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 220000
+  },
+  { // Patagonia PCU Level 5 - CADPAT TW
+    "type": "top",
+    "suiteId": "6b1065e5d7eda253becad27b",
+    "outfitId": "6b1065e68e17c34cc061d4b8",
+    "topId": "6b1065e7c608e79e12a38e51",
+    "handsId": "6b1065e84630a5148397b7ad",
+    "locales": {
+      "en": {
+        "name": "PCU Level 5 (CADPAT TW)",
+        "description": "Patagonia"
+      }
+    },
+    "topBundlePath": "Clothing/Uppers/pcu/pcu_cadpat_tw.bundle",
+    "handsBundlePath": "Clothing/Hands/pcu/pcu_cadpat_tw_hands.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "loyaltyLevel": 3,
+    "profileLevel": 33,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 300000
+  },
+  { // Patagonia PCU Level 5 - MARPAT Desert
+    "type": "top",
+    "suiteId": "6b1065e9d3ba08377de65e4e",
+    "outfitId": "6b1065ea23ee43a13a5dd56b",
+    "topId": "6b1065ebb70077f3eb0049f4",
+    "handsId": "6b1065ecdf6a9ad2b7f270f6",
+    "locales": {
+      "en": {
+        "name": "PCU Level 5 (MARPAT Desert)",
+        "description": "Patagonia"
+      }
+    },
+    "topBundlePath": "Clothing/Uppers/pcu/pcu_marpat_d.bundle",
+    "handsBundlePath": "Clothing/Hands/pcu/pcu_marpat_d_hands.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "loyaltyLevel": 4,
+    "profileLevel": 42,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 450000
   }
 ]
