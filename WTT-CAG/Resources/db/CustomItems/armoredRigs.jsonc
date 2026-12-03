@@ -16449,7 +16449,158 @@
         "path": "Bodywear/armoredRigs/TV110/cr_wartech_tv110_raider.bundle",
         "rcid": ""
       },
-      "ExaminedByDefault": false
+      "ExaminedByDefault": false,
+      "Weight": 3.23,
+      "mousePenalty": 0,
+      "speedPenaltyPercent": -1,
+      "weaponErgonomicPenalty": -2,
+      "RigLayoutName": "cr_tv110_raider",
+      "Grids": [
+        {
+          "_id": "e84a707ea9278a92f50fab1c",
+          "_name": "GridView (1)",
+          "_parent": "6b0bd83e795ca997f6bff4e3",
+          "_props": {
+            "cellsH": 1,
+            "cellsV": 2,
+            "filters": [
+              {
+                "ExcludedFilter": [
+                  "5448bf274bdc2dfc2f8b456a"
+                ],
+                "Filter": [
+                  "54009119af1c881c07000029"
+                ]
+              }
+            ],
+            "isSortingTable": false,
+            "maxCount": 0,
+            "maxWeight": 0,
+            "minCount": 0
+          },
+          "_proto": "55d329c24bdc2d892f8b4567"
+        },
+        {
+          "_id": "1b872c9e1fa605a34e72c817",
+          "_name": "GridView (2)",
+          "_parent": "6b0bd83e795ca997f6bff4e3",
+          "_props": {
+            "cellsH": 1,
+            "cellsV": 2,
+            "filters": [
+              {
+                "ExcludedFilter": [
+                  "5448bf274bdc2dfc2f8b456a"
+                ],
+                "Filter": [
+                  "54009119af1c881c07000029"
+                ]
+              }
+            ],
+            "isSortingTable": false,
+            "maxCount": 0,
+            "maxWeight": 0,
+            "minCount": 0
+          },
+          "_proto": "55d329c24bdc2d892f8b4567"
+        },
+        {
+          "_id": "998870870be8ce1aae635b54",
+          "_name": "GridView (3)",
+          "_parent": "6b0bd83e795ca997f6bff4e3",
+          "_props": {
+            "cellsH": 1,
+            "cellsV": 2,
+            "filters": [
+              {
+                "ExcludedFilter": [
+                  "5448bf274bdc2dfc2f8b456a"
+                ],
+                "Filter": [
+                  "54009119af1c881c07000029"
+                ]
+              }
+            ],
+            "isSortingTable": false,
+            "maxCount": 0,
+            "maxWeight": 0,
+            "minCount": 0
+          },
+          "_proto": "55d329c24bdc2d892f8b4567"
+        },
+        {
+          "_id": "43c30bf4d43d5898cfcf86d2",
+          "_name": "GridView (4)",
+          "_parent": "6b0bd83e795ca997f6bff4e3",
+          "_props": {
+            "cellsH": 1,
+            "cellsV": 2,
+            "filters": [
+              {
+                "ExcludedFilter": [
+                  "5448bf274bdc2dfc2f8b456a"
+                ],
+                "Filter": [
+                  "54009119af1c881c07000029"
+                ]
+              }
+            ],
+            "isSortingTable": false,
+            "maxCount": 0,
+            "maxWeight": 0,
+            "minCount": 0
+          },
+          "_proto": "55d329c24bdc2d892f8b4567"
+        },
+        {
+          "_id": "b782e51da0091eb5f2230c88",
+          "_name": "GridView (5)",
+          "_parent": "6b0bd83e795ca997f6bff4e3",
+          "_props": {
+            "cellsH": 1,
+            "cellsV": 1,
+            "filters": [
+              {
+                "ExcludedFilter": [
+                  "5448bf274bdc2dfc2f8b456a"
+                ],
+                "Filter": [
+                  "54009119af1c881c07000029"
+                ]
+              }
+            ],
+            "isSortingTable": false,
+            "maxCount": 0,
+            "maxWeight": 0,
+            "minCount": 0
+          },
+          "_proto": "55d329c24bdc2d892f8b4567"
+        },
+        {
+          "_id": "83a59651a2729aeda40c02ac",
+          "_name": "GridView (6)",
+          "_parent": "6b0bd83e795ca997f6bff4e3",
+          "_props": {
+            "cellsH": 2,
+            "cellsV": 2,
+            "filters": [
+              {
+                "ExcludedFilter": [
+                  "5448bf274bdc2dfc2f8b456a"
+                ],
+                "Filter": [
+                  "54009119af1c881c07000029"
+                ]
+              }
+            ],
+            "isSortingTable": false,
+            "maxCount": 0,
+            "maxWeight": 0,
+            "minCount": 0
+          },
+          "_proto": "55d329c24bdc2d892f8b4567"
+        }
+      ]
     },
     "locales": {
       "en": {
@@ -16511,6 +16662,81 @@
         ],
         "_name": "Vest TV110 Raiders Stock Preset",
         "_parent": "6b0bd873a463ef678dbff4e5",
+        "_type": "Preset"
+      }
+    ]
+  },
+  "6b1162ba944459c7e9c1ea16": { //WARTECH TV-110 plate carrier (A-TACS AU)
+    "itemTplToClone": "5c0e746986f7741453628fe5",
+    "parentId": "5448e5284bdc2dcb718b4567",
+    "handbookParentId": "5b5f6f8786f77447ed563642",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Bodywear/armoredRigs/TV110/cr_wartech_tv110_atacs.bundle",
+        "rcid": ""
+      },
+      "ExaminedByDefault": false,
+    },
+    "locales": {
+      "en": {
+        "name": "WARTECH TV-110 plate carrier (A-TACS AU)",
+        "shortName": "TV-110",
+        "description": "The LBS TV-110 plate carrier equipped with a set of pouches. Manufactured by WARTECH. A-TACS AU version."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false,
+    "modSlot": [],
+    "addtoTraders": false,
+    "traders": {},
+    "fleaPriceRoubles": 83958,
+    "handbookPriceRoubles": 9452,
+    "addtoStaticLootContainers": false,
+    "staticLootContainers": [],
+    "addWeaponPreset": true,
+    "weaponPresets": [
+      {
+        "_changeWeaponName": false,
+        "_encyclopedia": "6b1162ba944459c7e9c1ea16",
+        "_id": "6b1162bd0551144270c1ea17",
+        "_items": [
+          {
+            "_id": "6b1162bf64e81e3b23c1ea18",
+            "_tpl": "6b1162ba944459c7e9c1ea16",
+            "upd": {
+              "Repairable": {
+                "MaxDurability": 100,
+                "Durability": 100
+              }
+            }
+          },
+          {
+            "_id": "6b1162c5c1e98852fac1ea19",
+            "_tpl": "656fa0fb498d1b7e3e071d9c",
+            "slotId": "Front_plate",
+            "parentId": "6b1162bf64e81e3b23c1ea18"
+          },
+          {
+            "_id": "6b1162c661c77f1c18c1ea1a",
+            "_tpl": "656fa0fb498d1b7e3e071d9c",
+            "slotId": "Back_plate",
+            "parentId": "6b1162bf64e81e3b23c1ea18"
+          },
+          {
+            "_id": "6b1162c6f937763df4c1ea1b",
+            "_tpl": "6570df294cc0d2ab1e05ed74",
+            "slotId": "Soft_armor_front",
+            "parentId": "6b1162bf64e81e3b23c1ea18"
+          },
+          {
+            "_id": "6b1162c77b4cbf9684c1ea1c",
+            "_tpl": "6570df9c615f54368b04fca9",
+            "slotId": "Soft_armor_back",
+            "parentId": "6b1162bf64e81e3b23c1ea18"
+          }
+        ],
+        "_name": "Vest TV110 Raiders Stock Preset",
+        "_parent": "6b1162bf64e81e3b23c1ea18",
         "_type": "Preset"
       }
     ]
