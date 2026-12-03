@@ -60,7 +60,8 @@ public class ThermalDeviceConfigSection(ThermalDeviceProfile profile) : IConfigS
 
         profile.HotColor.Bind(cfg, image, "Hot Color", "Colour of hot objects.");
         profile.ColdColor.Bind(cfg, image, "Cold Color", "Colour of cold areas. Near-black unless Heat Only is on, in which case cold is transparent and this barely matters.");
-        profile.HeatFloor.Bind(cfg, image, "Heat Floor", "Cold cutoff. Raise to reject cool objects.", new AcceptableValueRange<float>(0f, 1f));
+        profile.AutoGain.Bind(cfg, image, "Auto Gain", "Automatic gain control, as on a real thermal imager: the scene's coldest and hottest heat are stretched to the full range, so the hottest thing in view always reads as hot and Heat Floor cuts a share of the scene's range instead of a fixed value. Off: fixed gain, heat read as-is.");
+        profile.HeatFloor.Bind(cfg, image, "Heat Floor", "Cold cutoff. Raise to reject cool objects. With Auto Gain on, it is the share of the scene's heat range to drop (0.3 = the coolest 30%).", new AcceptableValueRange<float>(0f, 1f));
         profile.HeatGain.Bind(cfg, image, "Heat Gain", "Overall heat strength multiplier.", new AcceptableValueRange<float>(1f, 4f));
         profile.HeatPower.Bind(cfg, image, "Heat Power", "Contrast curve. Below 1 brightens mid heat.", new AcceptableValueRange<float>(0.2f, 3f));
         profile.TraceThreshold.Bind(cfg, image, "Trace Threshold", "How hot something must be to show in Trace/Outline modes.", new AcceptableValueRange<float>(0f, 1f));
