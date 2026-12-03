@@ -553,6 +553,16 @@
       ]
     },
     {
+      "key": "Bodywear/armoredRigs/TV110/cr_wartech_tv110_atacs.bundle",
+      "dependencyKeys": [
+        "assets/content/items/mods/magazines/mag_ak_izhmash_ak103_std_762x39_30.bundle",
+        "shaders",
+        "cubemaps",
+        "assets/content/weapons/usable_items/item_gsm_gps_jammer/item_gsm_gps_jammer_v2_container.bundle",
+        "assets/content/items/mods/magazines/mag_ak74_izhmash_6l23_545x39_30.bundle"
+      ]
+    },
+    {
       "key": "Bodywear/armoredRigs/TV110/cr_wartech_tv110_raider.bundle",
       "dependencyKeys": [
         "shaders",
@@ -1045,6 +1055,42 @@
       ]
     },
     {
+      "key": "Clothing/Hands/vitya_acu/hands_acu_atacs.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "Clothing/Uppers/vitya_acu/top_acu_ucp.bundle",
+        "cubemaps",
+        "Clothing/Hands/hands_usec_std.bundle"
+      ]
+    },
+    {
+      "key": "Clothing/Hands/vitya_acu/hands_acu_m81.bundle",
+      "dependencyKeys": [
+        "Clothing/Hands/hands_usec_std.bundle",
+        "shaders",
+        "Clothing/Uppers/vitya_acu/top_acu_ucp.bundle",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Clothing/Hands/vitya_acu/hands_acu_p1g.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "Clothing/Uppers/vitya_acu/top_acu_ucp.bundle",
+        "cubemaps",
+        "Clothing/Hands/hands_usec_std.bundle"
+      ]
+    },
+    {
+      "key": "Clothing/Hands/vitya_acu/hands_acu_ucp.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "Clothing/Uppers/vitya_acu/top_acu_ucp.bundle",
+        "cubemaps",
+        "Clothing/Hands/hands_usec_std.bundle"
+      ]
+    },
+    {
       "key": "Clothing/Hands/VKPO_EMR/top_ruaf_vkpo_emr_skin.bundle",
       "dependencyKeys": [
         "shaders"
@@ -1195,6 +1241,42 @@
         "shaders",
         "assets/content/characters/character/prefabs/pants_usec_jeans01.bundle",
         "Clothing/Lowers/patagonia_l9/patagonia_l9_lower_patagonia_l9_aor1.bundle"
+      ]
+    },
+    {
+      "key": "Clothing/Lowers/vitya_acu/pants_acu_atacs.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "Clothing/Hands/vitya_acu/hands_acu_ucp.bundle",
+        "cubemaps",
+        "Clothing/Lowers/lower_usec_std.bundle"
+      ]
+    },
+    {
+      "key": "Clothing/Lowers/vitya_acu/pants_acu_m81.bundle",
+      "dependencyKeys": [
+        "Clothing/Lowers/lower_usec_std.bundle",
+        "shaders",
+        "Clothing/Hands/vitya_acu/hands_acu_ucp.bundle",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Clothing/Lowers/vitya_acu/pants_acu_p1g.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "Clothing/Hands/vitya_acu/hands_acu_ucp.bundle",
+        "cubemaps",
+        "Clothing/Lowers/lower_usec_std.bundle"
+      ]
+    },
+    {
+      "key": "Clothing/Lowers/vitya_acu/pants_acu_ucp.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "Clothing/Hands/vitya_acu/hands_acu_ucp.bundle",
+        "cubemaps",
+        "Clothing/Lowers/lower_usec_std.bundle"
       ]
     },
     {
@@ -1396,6 +1478,41 @@
     {
       "key": "Clothing/Uppers/USEC_GRYPHON/top_usec_gryphon_textures.bundle",
       "dependencyKeys": []
+    },
+    {
+      "key": "Clothing/Uppers/vitya_acu/top_acu_atacs.bundle",
+      "dependencyKeys": [
+        "assets/content/characters/character/prefabs/top_usec_acu.bundle",
+        "shaders",
+        "Clothing/Uppers/vitya_acu/top_acu_ucp.bundle",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Clothing/Uppers/vitya_acu/top_acu_m81.bundle",
+      "dependencyKeys": [
+        "assets/content/characters/character/prefabs/top_usec_acu.bundle",
+        "shaders",
+        "Clothing/Uppers/vitya_acu/top_acu_ucp.bundle",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Clothing/Uppers/vitya_acu/top_acu_p1g.bundle",
+      "dependencyKeys": [
+        "assets/content/characters/character/prefabs/top_usec_acu.bundle",
+        "shaders",
+        "Clothing/Uppers/vitya_acu/top_acu_ucp.bundle",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Clothing/Uppers/vitya_acu/top_acu_ucp.bundle",
+      "dependencyKeys": [
+        "assets/content/characters/character/prefabs/top_usec_acu.bundle",
+        "shaders",
+        "cubemaps"
+      ]
     },
     {
       "key": "Clothing/Uppers/VKPO_EMR/top_ruaf_vkpo_emr.bundle",

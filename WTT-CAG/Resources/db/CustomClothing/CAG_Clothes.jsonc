@@ -954,5 +954,197 @@
     "standing": 0,
     "currencyId": "MONEY_ROUBLES",
     "price": 350000
+  },
+  { // ACU uniform top
+    "type": "top",
+    "suiteId": "6b0fad81fcba6f56eca82565",
+    "outfitId": "6b0fad805e6d6ee9b5a82564",
+    "topId": "6b0fad7f8cd654af10a82563",
+    "handsId": "6b0fad7e81ac8e1e8ba82562",
+    "locales": {
+      "en": {
+        "name": "ACU uniform (A-TACS AU)",
+        "description": "Combat Uniform"
+      }
+    },
+    "topBundlePath": "Clothing/Uppers/vitya_acu/top_acu_atacs.bundle",
+    "handsBundlePath": "Clothing/Hands/vitya_acu/hands_acu_atacs.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "loyaltyLevel": 1,
+    "profileLevel": 18,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 270000
+  },
+  { // ACU uniform top - M81
+    "type": "top",
+    "suiteId": "6b0fae990e11319c0aa82568",
+    "outfitId": "6b0fae99ff16043604a82567",
+    "topId": "6b0fae9a32133c10cea82569",
+    "handsId": "6b0fae9af31520cdd1a8256a",
+    "locales": {
+      "en": {
+        "name": "ACU uniform (M81 Woodland)",
+        "description": "Combat Uniform"
+      }
+    },
+    "topBundlePath": "Clothing/Uppers/vitya_acu/top_acu_m81.bundle",
+    "handsBundlePath": "Clothing/Hands/vitya_acu/hands_acu_m81.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "loyaltyLevel": 1,
+    "profileLevel": 18,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 270000
+  },
+  { // ACU uniform top - p1g
+    "type": "top",
+    "suiteId": "6b0fb542fc954a1e66a8256e",
+    "outfitId": "6b0fb542f0490d5f47a8256d",
+    "topId": "6b0fb541eb88aa3d9ba8256c",
+    "handsId": "6b0fb541e28cf9a760a8256b",
+    "locales": {
+      "en": {
+        "name": "ACU uniform (Jaba Polyova)",
+        "description": "P1G Tactical"
+      }
+    },
+    "topBundlePath": "Clothing/Uppers/vitya_acu/top_acu_p1g.bundle",
+    "handsBundlePath": "Clothing/Hands/vitya_acu/hands_acu_p1g.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "loyaltyLevel": 1,
+    "profileLevel": 18,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 270000
+  },
+  { // ACU uniform top - UCP
+    "type": "top",
+    "suiteId": "6b0fb55420000ad57ca82572",
+    "outfitId": "6b0fb5532db3d10e82a82571",
+    "topId": "6b0fb5538543a5a91fa82570",
+    "handsId": "6b0fb552cfffc8d3c1a8256f",
+    "locales": {
+      "en": {
+        "name": "ACU uniform (Dyed UCP)",
+        "description": "Combat Uniform"
+      }
+    },
+    "topBundlePath": "Clothing/Uppers/vitya_acu/top_acu_ucp.bundle",
+    "handsBundlePath": "Clothing/Hands/vitya_acu/hands_acu_ucp.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "loyaltyLevel": 1,
+    "profileLevel": 18,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 270000
+  },
+  { // ACU uniform pants - ATACS
+    "type": "bottom",
+    "suiteId": "6b1159d1f9bd56af0cc1ea05",
+    "outfitId": "6b1159d03567d1fe8dc1ea04",
+    "bottomId": "6b1159d02667cc9618c1ea03",
+    "locales": {
+      "en": {
+        "name": "ACU uniform (A-TACS FG)",
+        "description": "Combat Uniform"
+      }
+    },
+    "bottomBundlePath": "Clothing/Lowers/vitya_acu/pants_acu_atacs.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "loyaltyLevel": 2,
+    "profileLevel": 21,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 155305
+  },
+  { // ACU uniform pants - M81
+    "type": "bottom",
+    "suiteId": "6b115b6fb5e9da7260c1ea0b",
+    "outfitId": "6b115b6e4497658a4cc1ea0a",
+    "bottomId": "6b115b6eee33ad4e49c1ea09",
+    "locales": {
+      "en": {
+        "name": "ACU uniform (M81 Woodland)",
+        "description": "Combat Uniform"
+      }
+    },
+    "bottomBundlePath": "Clothing/Lowers/vitya_acu/pants_acu_m81.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "loyaltyLevel": 2,
+    "profileLevel": 21,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 155305
+  },
+  { // ACU uniform pants - P1G
+    "type": "bottom",
+    "suiteId": "6b115b828960e4b32ac1ea0e",
+    "outfitId": "6b115b8234fad2183ac1ea0d",
+    "bottomId": "6b115b8185b42356ecc1ea0c",
+    "locales": {
+      "en": {
+        "name": "ACU uniform (Jaba Polyova)",
+        "description": "P1G Tactical"
+      }
+    },
+    "bottomBundlePath": "Clothing/Lowers/vitya_acu/pants_acu_p1g.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "loyaltyLevel": 2,
+    "profileLevel": 21,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 155305
+  },
+  { // ACU uniform pants - UCP
+    "type": "bottom",
+    "suiteId": "6b115bb1649bdc3af2c1ea14",
+    "outfitId": "6b115bb1c3c8b61c58c1ea13",
+    "bottomId": "6b115bb00d865f8b52c1ea12",
+    "locales": {
+      "en": {
+        "name": "ACU uniform (Dyed UCP)",
+        "description": "Combat Uniform"
+      }
+    },
+    "bottomBundlePath": "Clothing/Lowers/vitya_acu/pants_acu_ucp.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "loyaltyLevel": 2,
+    "profileLevel": 21,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 155305
   }
 ]
