@@ -791,6 +791,43 @@
       "slotId": "Soft_armor_back",
       "parentId": "6a6d40ed8fa1673f918fbfac"
     },
+    {
+      "_id": "6b118b5982236f22aa27c2e8", //WARTECH TV-110 plate carrier (A-TACS AU)
+      "_tpl": "6b1162ba944459c7e9c1ea16",
+      "parentId": "hideout",
+      "slotId": "hideout",
+      "upd":
+      {
+        "UnlimitedCount": true,
+        "StackObjectsCount": 200,
+        "BuyRestrictionMax": 3,
+        "BuyRestrictionCurrent": 0
+      }
+    },
+    {
+      "_id": "6b118b5a5225f92e5fa0c9a9",
+      "_tpl": "656fa0fb498d1b7e3e071d9c",
+      "slotId": "Front_plate",
+      "parentId": "6b118b5982236f22aa27c2e8"
+    },
+    {
+      "_id": "6b118b5b8373016e206081cf",
+      "_tpl": "656fa0fb498d1b7e3e071d9c",
+      "slotId": "Back_plate",
+      "parentId": "6b118b5982236f22aa27c2e8"
+    },
+    {
+      "_id": "6b118b5cef4e0b898788458d",
+      "_tpl": "6570df294cc0d2ab1e05ed74",
+      "slotId": "Soft_armor_front",
+      "parentId": "6b118b5982236f22aa27c2e8"
+    },
+    {
+      "_id": "6b118b5d4aa913730a2a11ee",
+      "_tpl": "6570df9c615f54368b04fca9",
+      "slotId": "Soft_armor_back",
+      "parentId": "6b118b5982236f22aa27c2e8"
+    },
 
 
 
@@ -3480,6 +3517,34 @@
     },
 
     {
+      "_id": "6b118b57a6cbc3009fd9ff9e", // Spiritus Systems Micro Fight Mk.5 chest rig (MultiCam)
+      "_tpl": "6b08a404ef4c905bc6ee0307",
+      "parentId": "hideout",
+      "slotId": "hideout",
+      "upd":
+      {
+        "UnlimitedCount": true,
+        "StackObjectsCount": 100,
+        "BuyRestrictionMax": 3,
+        "BuyRestrictionCurrent": 0
+      }
+    },
+
+    {
+      "_id": "6b118b580aca1c5913543385", // Spiritus Systems Micro Fight Mk.5 chest rig (Olive Drab)
+      "_tpl": "6b08a4f2132c097b5cee0308",
+      "parentId": "hideout",
+      "slotId": "hideout",
+      "upd":
+      {
+        "UnlimitedCount": true,
+        "StackObjectsCount": 100,
+        "BuyRestrictionMax": 3,
+        "BuyRestrictionCurrent": 0
+      }
+    },
+
+    {
       "_id": "69653b6560fcf0a0300ac553", // Spiritus Systems Thing 3 chest rig (Coyote Tan)  
       "_tpl": "6a476b0f33f2ed750908aff7",
       "parentId": "hideout",
@@ -4276,6 +4341,9 @@
     //WARTECH TV-110 plate carrier (OMON) 
     "6a6d40ed8fa1673f918fbfac":  [ [ { "count": 71325,  "_tpl": "5449016a4bdc2d6f028b456f"} ] ],
 
+    //WARTECH TV-110 plate carrier (A-TACS AU)
+    "6b118b5982236f22aa27c2e8":  [ [ { "count": 71325,  "_tpl": "5449016a4bdc2d6f028b456f"} ] ],
+
     //IOTV Gen4 TAPS hybrid plate carrier (MultiCam) 
     "6a6d401c8a57a087dca51d5a":  [ [ { "count": 131145,  "_tpl": "5449016a4bdc2d6f028b456f"} ] ],
 
@@ -4558,6 +4626,12 @@
     // Spiritus Systems Micro Fight Mk.4 chest rig (M81 Woodland)  
     "69653b6560fcf0a0300ac552":  [ [ { "count": 33413,  "_tpl": "5449016a4bdc2d6f028b456f" } ] ],
 
+    // Spiritus Systems Micro Fight Mk.5 chest rig (MultiCam)
+    "6b118b57a6cbc3009fd9ff9e":  [ [ { "count": 40413,  "_tpl": "5449016a4bdc2d6f028b456f" } ] ],
+
+    // Spiritus Systems Micro Fight Mk.5 chest rig (Olive Drab)
+    "6b118b580aca1c5913543385":  [ [ { "count": 40413,  "_tpl": "5449016a4bdc2d6f028b456f" } ] ],
+
     // Spiritus Systems Thing 3 chest rig (Coyote Tan)  
     "69653b6560fcf0a0300ac553":  [ [ { "count": 36951,  "_tpl": "5449016a4bdc2d6f028b456f" } ] ],
 
@@ -4743,6 +4817,7 @@
     "6a6d41b82e7a8e5697d93244": 4, //Crye Precision JPC 2.0 (MultiCam Tropic) 
     "6a6d414daa99c05cf347c3af": 3, //Crye Precision JPC 2.0 (Coyote Brown) 
     "6a6d40ed8fa1673f918fbfac": 2, //WARTECH TV-110 plate carrier (OMON) 
+    "6b118b5982236f22aa27c2e8": 2, //WARTECH TV-110 plate carrier (A-TACS AU)
     "6a6d401c8a57a087dca51d5a": 3, //IOTV Gen4 TAPS hybrid plate carrier (MultiCam) 
     "6a6d2fb4fe0bdf9229610dbc": 4, //NFM THOR MCVS Overt plate carrier (MultiCam) 
     "6a6d2ba93588511f1f7ccf65": 2, //NFM THOR MCVS Overt plate carrier (Olive Drab) 
@@ -4838,6 +4913,8 @@
     "69653b6560fcf0a0300ac550": 2, // RothCo Tactical Assault Panel chest rig (UCP)  
     "69653b6560fcf0a0300ac551": 2, // Spiritus Systems Micro Fight Mk.4 chest rig  
     "69653b6560fcf0a0300ac552": 2, // Spiritus Systems Micro Fight Mk.4 chest rig (M81 Woodland)  
+    "6b118b57a6cbc3009fd9ff9e": 3, // Spiritus Systems Micro Fight Mk.5 chest rig (MultiCam)
+    "6b118b580aca1c5913543385": 3, // Spiritus Systems Micro Fight Mk.5 chest rig (Olive Drab)
     "69653b6560fcf0a0300ac553": 3, // Spiritus Systems Thing 3 chest rig (Coyote Tan)  
     "69653b6560fcf0a0300ac554": 3, // Spiritus Systems Thing 3 chest rig (Ranger Green)  
     "69653b6560fcf0a0300ac555": 1, // Eberlestock Recon Bino Modular chest rig (Grey)  

@@ -1,5 +1,7 @@
 ﻿namespace WTT_CAG.Client.Config;
 
+// ConfigurationManager reads these fields through reflection, so the compiler never sees them assigned.
+#pragma warning disable CS0649
 internal sealed class CAGConfigurationManagerAttributes
 {
     public bool? ShowRangeAsPercent;
@@ -25,3 +27,4 @@ internal sealed class CAGConfigurationManagerAttributes
     
     public System.Action<BepInEx.Configuration.ConfigEntryBase>? CustomDrawer;
 }
+#pragma warning restore CS0649

@@ -2788,13 +2788,7 @@
         "shaders"
       ]
     },
-    {
-      "key": "Clothing/Uppers/leafsuit/goblin_shared.bundle",
-      "dependencyKeys": [
-        "cubemaps",
-        "shaders"
-      ]
-    },
+    
     {
       "key": "Clothing/Uppers/pcu/pcu_cadpat_a.bundle",
       "dependencyKeys": [

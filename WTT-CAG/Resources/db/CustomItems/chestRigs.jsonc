@@ -2479,7 +2479,7 @@
       },
       "ExaminedByDefault": true,
       "Weight": 1.9,
-      "Height": 3,
+      "Height": 4,
       "Width": 3,
       "RigLayoutName": "Spiritus_34A_Winter_Layout",
       "Grids": [
@@ -2655,9 +2655,9 @@
     },
     "locales": {
       "en": {
-        "name": "Spiritus Systems 34 Alpha load-bearing chest rig (Winter)",
-        "shortName": "34A",
-        "description": "A compact, modular load-bearing rig designed for agile operators who favor mobility without sacrificing capacity. This winter warfare setup runs a reworked pouch layout with a roll pouch under the placard, and carries a pair of insulated mittens and an avalanche probe on the side. Manufactured by Spiritus Systems. Winter version."
+        "name": "Spiritus Systems 34 Alpha load-bearing chest rig (Winter Warfare Edition)",
+        "shortName": "34A W",
+        "description": "A compact, modular load-bearing rig designed for agile operators who favor mobility without sacrificing capacity. \n This winter warfare setup is optimized for cold weather combat, with a Ferro Concepts Roll 1 med pouch underneath, and carries a pair of insulated leather gloves and a ski pole on the side. \n Manufactured by Spiritus Systems."
       }
     },
     "addtoInventorySlots": [],

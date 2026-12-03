@@ -22,13 +22,15 @@ public static class ThermalAssets
 
     public static GameObject? LoadHudPrefab(string prefabName)
     {
-        if (!HudBundle) { return null; }
+        // == null rather than !bundle: same Unity lifetime check, but the compiler reads it as a null check.
+        var bundle = HudBundle;
+        if (bundle == null) { return null; }
 
-        var prefab = LoadByName<GameObject>(HudBundle!, prefabName);
+        var prefab = LoadByName<GameObject>(bundle, prefabName);
 
-        if (!prefab)
+        if (prefab == null)
         {
-            Plugin.logger!.LogWarning($"[WTT-CAG] HUD prefab '{prefabName}' not found in the HUD bundle. In it: {string.Join(", ", HudBundle.GetAllAssetNames())}");
+            Plugin.logger!.LogWarning($"[WTT-CAG] HUD prefab '{prefabName}' not found in the HUD bundle. In it: {string.Join(", ", bundle.GetAllAssetNames())}");
         }
 
         return prefab;
@@ -63,7 +65,7 @@ public static class ThermalAssets
     {
         var shader = LoadByName<Shader>(bundle, shaderName);
 
-        if (!shader)
+        if (shader == null)
         {
             Plugin.logger!.LogError($"[WTT-CAG] Shader '{shaderName}' not found in bundle. In it: {string.Join(", ", bundle.GetAllAssetNames())}");
             return null;
