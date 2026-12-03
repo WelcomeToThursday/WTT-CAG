@@ -16741,7 +16741,7 @@
       }
     ]
   },
-  "6b1065ace4e49c4a2f715069": { // Crye Precision LV-MBAV plate carrier (MARSOC, Coyote Brown)
+  "6b1065ace4e49c4a2f715069": { // Crye Precision LV-MBAV plate carrier (Coyote Tan)
     "itemTplToClone": "628b9784bcf6e2659e09b8a2",
     "parentId": "5448e5284bdc2dcb718b4567",
     "handbookParentId": "5b5f6f8786f77447ed563642",
@@ -16760,15 +16760,15 @@
       "mousePenalty": -2,
       "speedPenaltyPercent": -2.5,
       "weaponErgonomicPenalty": -2,
-      "RigLayoutName": "Crye_MBAV_MARSOC_Layout",
+      "RigLayoutName": "cr_bob_mbav",
       "Grids": [
         {
-          "_id": "960e550e41940c30cc01f303",
+          "_id": "2893c0041b70ae655fa45396",
           "_name": "GridView (1)",
           "_parent": "6b1065ace4e49c4a2f715069",
           "_props": {
             "cellsH": 1,
-            "cellsV": 4,
+            "cellsV": 3,
             "filters": [
               {
                 "ExcludedFilter": [
@@ -16787,12 +16787,12 @@
           "_proto": "55d329c24bdc2d892f8b4567"
         },
         {
-          "_id": "f614474b8151c279a097a524",
+          "_id": "a4f25ee510c74775d6ba5883",
           "_name": "GridView (2)",
           "_parent": "6b1065ace4e49c4a2f715069",
           "_props": {
             "cellsH": 1,
-            "cellsV": 4,
+            "cellsV": 2,
             "filters": [
               {
                 "ExcludedFilter": [
@@ -16811,12 +16811,12 @@
           "_proto": "55d329c24bdc2d892f8b4567"
         },
         {
-          "_id": "01a28456d7cc774eb3723840",
+          "_id": "5d958ca710bab66d927679bc",
           "_name": "GridView (3)",
           "_parent": "6b1065ace4e49c4a2f715069",
           "_props": {
             "cellsH": 1,
-            "cellsV": 3,
+            "cellsV": 2,
             "filters": [
               {
                 "ExcludedFilter": [
@@ -16835,12 +16835,12 @@
           "_proto": "55d329c24bdc2d892f8b4567"
         },
         {
-          "_id": "c5c1165ee6b14bb0f261ad62",
+          "_id": "1c9bfaec46ff24976389e342",
           "_name": "GridView (4)",
           "_parent": "6b1065ace4e49c4a2f715069",
           "_props": {
             "cellsH": 1,
-            "cellsV": 3,
+            "cellsV": 2,
             "filters": [
               {
                 "ExcludedFilter": [
@@ -16859,7 +16859,7 @@
           "_proto": "55d329c24bdc2d892f8b4567"
         },
         {
-          "_id": "b0c470f4bdedcbe839c89c08",
+          "_id": "7d06112458780309de677e96",
           "_name": "GridView (5)",
           "_parent": "6b1065ace4e49c4a2f715069",
           "_props": {
@@ -17024,9 +17024,9 @@
     },
     "locales": {
       "en": {
-        "name": "Crye Precision LV-MBAV plate carrier (MARSOC)",
+        "name": "Crye Precision LV-MBAV plate carrier (Coyote Tan)",
         "shortName": "LV-MBAV",
-        "description": "The Low Visibility Modular Body Armor Vest is a lightweight plate carrier from Crye Precision, used heavily by U.S. Marine Raiders. This MARSOC radio operator setup is anything but light: a radio cummerbund with side plate pockets, two Harris AN/PRC-152 radios, three rifle magazine pouches and an ATAK end-user device mounted on the front. Takes standard front, back and side plates, with no soft armor. Manufactured by Crye Precision. Coyote Brown version."
+        "description": "The Low Visibility Modular Body Armor Vest is a lightweight plate carrier from Crye Precision, used heavily by U.S. Marine Raiders. Configured in a setup based on similar JTAC (Joint Terminal Attack Controller) setups utilised by the U.S. Marine Raiders and MARSOC. Manufactured by Crye Precision. Coyote Brown version."
       }
     },
     "addtoInventorySlots": [],

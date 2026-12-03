@@ -2481,10 +2481,10 @@
       "Weight": 1.9,
       "Height": 4,
       "Width": 3,
-      "RigLayoutName": "Spiritus_34A_Winter_Layout",
+      "RigLayoutName": "cr_ss_34a_winter",
       "Grids": [
         {
-          "_id": "d0aa8bdcbf718e081d53d421",
+          "_id": "cd2026bac47d320702d0272a",
           "_name": "GridView (1)",
           "_parent": "6b10659e9e7220abbf2fa6c1",
           "_props": {
@@ -2508,7 +2508,7 @@
           "_proto": "55d329c24bdc2d892f8b4567"
         },
         {
-          "_id": "dd4333d9a4a66d8d519e4f94",
+          "_id": "0fa362a3489c7a928599244e",
           "_name": "GridView (2)",
           "_parent": "6b10659e9e7220abbf2fa6c1",
           "_props": {
@@ -2532,7 +2532,7 @@
           "_proto": "55d329c24bdc2d892f8b4567"
         },
         {
-          "_id": "3f99231e61ab6b368339b1dc",
+          "_id": "b3e3af2e11bb65aea368b018",
           "_name": "GridView (3)",
           "_parent": "6b10659e9e7220abbf2fa6c1",
           "_props": {
@@ -2556,11 +2556,11 @@
           "_proto": "55d329c24bdc2d892f8b4567"
         },
         {
-          "_id": "25afed828eb82afb77495b09",
+          "_id": "1760b1bbe44339fc0706cb16",
           "_name": "GridView (4)",
           "_parent": "6b10659e9e7220abbf2fa6c1",
           "_props": {
-            "cellsH": 2,
+            "cellsH": 1,
             "cellsV": 2,
             "filters": [
               {
@@ -2580,7 +2580,7 @@
           "_proto": "55d329c24bdc2d892f8b4567"
         },
         {
-          "_id": "20ad9a993d92105e824c6e50",
+          "_id": "7d655fc4f17b6f2f221b2f66",
           "_name": "GridView (5)",
           "_parent": "6b10659e9e7220abbf2fa6c1",
           "_props": {
@@ -2604,11 +2604,11 @@
           "_proto": "55d329c24bdc2d892f8b4567"
         },
         {
-          "_id": "9cf5173d66980a1780d5d298",
+          "_id": "8e726bcabd86245051b052ad",
           "_name": "GridView (6)",
           "_parent": "6b10659e9e7220abbf2fa6c1",
           "_props": {
-            "cellsH": 1,
+            "cellsH": 2,
             "cellsV": 2,
             "filters": [
               {
@@ -2628,7 +2628,7 @@
           "_proto": "55d329c24bdc2d892f8b4567"
         },
         {
-          "_id": "4e39631059e4586c89730258",
+          "_id": "1d1258e5ada1edd599196b0b",
           "_name": "GridView (7)",
           "_parent": "6b10659e9e7220abbf2fa6c1",
           "_props": {
@@ -2640,7 +2640,9 @@
                   "5448bf274bdc2dfc2f8b456a"
                 ],
                 "Filter": [
-                  "54009119af1c881c07000029"
+                  "5448f3ac4bdc2dce718b4569",
+                  "5448f39d4bdc2d0a728b4568",
+                  "5448f3a64bdc2d60728b456a"
                 ]
               }
             ],
@@ -2655,9 +2657,9 @@
     },
     "locales": {
       "en": {
-        "name": "Spiritus Systems 34 Alpha load-bearing chest rig (Winter Warfare Edition)",
-        "shortName": "34A W",
-        "description": "A compact, modular load-bearing rig designed for agile operators who favor mobility without sacrificing capacity. \n This winter warfare setup is optimized for cold weather combat, with a Ferro Concepts Roll 1 med pouch underneath, and carries a pair of insulated leather gloves and a ski pole on the side. \n Manufactured by Spiritus Systems."
+        "name": "Spiritus Systems 34 Alpha load-bearing chest rig (Winter Edition)",
+        "shortName": "34A WE",
+        "description": "A compact, modular load-bearing rig designed for agile operators who favor mobility without sacrificing capacity. \n This winter warfare setup is optimized for cold weather combat and carries a pair of insulated leather gloves and a ski pole on the side. \n Manufactured by Spiritus Systems."
       }
     },
     "addtoInventorySlots": [],
