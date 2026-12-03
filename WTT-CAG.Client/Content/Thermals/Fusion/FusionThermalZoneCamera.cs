@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
+using UnityEngine.Rendering;
 using WTT_CAG.Client.Config;
 using WTT_CAG.Client.Core.Thermal;
 using WTT_CAG.Client.Core;
@@ -40,6 +41,37 @@ public class FusionThermalZoneCamera : MonoBehaviour
     private static readonly int ZoneNoiseTexID = Shader.PropertyToID("_ZoneNoiseTex");
     private static readonly int ZoneNoiseIntensityID = Shader.PropertyToID("_ZoneNoiseIntensity");
     private static readonly int ZoneDepthFadeID = Shader.PropertyToID("_ZoneDepthFade");
+
+    // ── Automatic gain control ──────────────────────────────────────────────
+    // A real thermal imager stretches the scene's own temperature range across
+    // its display, so the hottest thing in view reads hot whatever its absolute
+    // temperature. Each render, the scene's heat (as the trace shader sees it,
+    // distance fade included) is blitted through the trace shader's pass 3 into
+    // a small float texture and read back. Its low and high percentiles, smoothed
+    // over time like a real AGC, are handed back to the shader.
+    private const int AgcSamplePass = 3;
+    private const int AgcWidth = 128;
+    private const float AgcLowPercentile = 0.01f;
+    private const float AgcHighPercentile = 0.995f;  // a tiny hot spot can't set the scale on its own
+    private const float AgcMinSpan = 0.12f;          // a flat scene isn't stretched into pure noise
+    private const float AgcTimeConstant = 0.5f;      // seconds; real AGC settles over about a second
+    private const float AgcUpdateInterval = 1f / 15f; // the range drifts slowly, so 15 updates a second is plenty
+    private const CameraEvent AgcCameraEvent = CameraEvent.AfterForwardAlpha;  // whole scene, before image effects
+
+    private static readonly int AgcOnID = Shader.PropertyToID("_AgcOn");
+    private static readonly int AgcLowID = Shader.PropertyToID("_AgcLow");
+    private static readonly int AgcHighID = Shader.PropertyToID("_AgcHigh");
+
+    private Material? _agcMaterial;
+    private RenderTexture? _agcRt;
+    private CommandBuffer? _agcBuffer;
+    private float[]? _agcScratch;
+    private float _agcLow;
+    private float _agcHigh = 1f;
+    private float _agcLastTime = -1f;
+    private float _agcNextLog;
+    private bool _agcValid;
+    private bool _agcWarnedEmpty;
 
     // Lower-detail models for the thermal render, which is far smaller than the screen. Kept at or
     // above half so character silhouettes, which drive the outlines, keep their shape.
@@ -184,6 +216,7 @@ public class FusionThermalZoneCamera : MonoBehaviour
         gameObject.SetActive(true);
 
         RegisterTraceMaterial();
+        BuildAutoGain();
 
         _thermalVision.On = true;
 
@@ -201,6 +234,132 @@ public class FusionThermalZoneCamera : MonoBehaviour
         _traceMaterial = new Material(ThermalAssets.TraceMaterial) { name = $"{ThermalAssets.TraceMaterial!.name}_{name}_Instance" };
 
         SetMaterialPropertiesPatch.Register(_thermalVision!, _traceMaterial, EThermalDeviceType.FUSION_THERMAL_ZONE);
+    }
+
+    private void BuildAutoGain()
+    {
+        var source = ThermalAssets.TraceMaterial;
+
+        if (!source) { return; }
+
+        if (source!.passCount <= AgcSamplePass)
+        {
+            Plugin.logger!.LogWarning("[WTT-CAG] The trace shader in the bundle has no auto gain pass - rebuild the shader bundle. Auto Gain is off until then.");
+            return;
+        }
+
+        if (!SystemInfo.supportsAsyncGPUReadback)
+        {
+            Plugin.logger!.LogWarning("[WTT-CAG] This GPU can't read textures back asynchronously. Auto Gain is off.");
+            return;
+        }
+
+        var height = Mathf.Max(8, Mathf.RoundToInt(AgcWidth / Mathf.Max(0.1f, _hostCamera!.aspect)));
+
+        _agcMaterial = new Material(source) { name = $"{source.name}_{name}_AutoGain" };
+        _agcRt = new RenderTexture(AgcWidth, height, 0, RenderTextureFormat.RFloat)
+        {
+            name = "CAG_ThermalAutoGainRT",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            useMipMap = false,
+            autoGenerateMips = false
+        };
+        _agcRt.Create();
+
+        _agcBuffer = new CommandBuffer { name = "CAG thermal auto gain" };
+        _agcBuffer.Blit(BuiltinRenderTextureType.CameraTarget, _agcRt, _agcMaterial, AgcSamplePass);
+        _agcBuffer.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
+        _agcBuffer.RequestAsyncReadback(_agcRt, OnAutoGainReadback);
+
+        _thermalCamera!.AddCommandBuffer(AgcCameraEvent, _agcBuffer);
+
+        CagLog.Info($"[WTT-CAG] Auto gain sampling at {AgcWidth}x{height}.");
+    }
+
+    private void OnAutoGainReadback(AsyncGPUReadbackRequest request)
+    {
+        if (this == null || request.hasError) { return; }
+
+        // Readbacks arrive once per thermal render; only the CPU sort is throttled.
+        if (_agcValid && Time.unscaledTime - _agcLastTime < AgcUpdateInterval) { return; }
+
+        var data = request.GetData<float>();
+        var count = data.Length;
+
+        if (count == 0) { return; }
+
+        if (_agcScratch == null || _agcScratch.Length != count) { _agcScratch = new float[count]; }
+
+        data.CopyTo(_agcScratch);
+        Array.Sort(_agcScratch);
+
+        var low = _agcScratch[(int)((count - 1) * AgcLowPercentile)];
+        var high = _agcScratch[(int)((count - 1) * AgcHighPercentile)];
+
+        if (float.IsNaN(low) || float.IsNaN(high) || high < 1e-4f)
+        {
+            _agcValid = false;
+
+            if (!_agcWarnedEmpty)
+            {
+                _agcWarnedEmpty = true;
+                Plugin.logger!.LogWarning("[WTT-CAG] Auto gain sample came back empty - Auto Gain is off. Please report this with your log.");
+            }
+
+            return;
+        }
+
+        high = Mathf.Max(high, low + AgcMinSpan);
+
+        var now = Time.unscaledTime;
+
+        if (!_agcValid || _agcLastTime < 0f)
+        {
+            _agcLow = low;
+            _agcHigh = high;
+        }
+        else
+        {
+            var k = 1f - Mathf.Exp(-(now - _agcLastTime) / AgcTimeConstant);
+            _agcLow += (low - _agcLow) * k;
+            _agcHigh += (high - _agcHigh) * k;
+        }
+
+        _agcLastTime = now;
+        _agcValid = true;
+
+        if (now >= _agcNextLog)
+        {
+            _agcNextLog = now + 5f;
+            CagLog.Debug($"[WTT-CAG] Auto gain: scene heat {low:F3}-{high:F3}, display range {_agcLow:F3}-{_agcHigh:F3}");
+        }
+    }
+
+    private void ReleaseAutoGain()
+    {
+        if (_agcBuffer != null)
+        {
+            if (_thermalCamera) { _thermalCamera!.RemoveCommandBuffer(AgcCameraEvent, _agcBuffer); }
+
+            _agcBuffer.Release();
+            _agcBuffer = null;
+        }
+
+        if (_agcRt)
+        {
+            _agcRt!.Release();
+            Destroy(_agcRt);
+            _agcRt = null;
+        }
+
+        if (_agcMaterial)
+        {
+            Destroy(_agcMaterial);
+            _agcMaterial = null;
+        }
+
+        _agcValid = false;
     }
 
     private void ResetViewport()
@@ -355,6 +514,19 @@ public class FusionThermalZoneCamera : MonoBehaviour
         _traceMaterial.SetTexture(ZoneNoiseTexID, noiseTexture);
         _traceMaterial.SetFloat(ZoneNoiseIntensityID, profile.FxNoise.Value && noiseTexture ? profile.NoiseIntensity.Value : 0f);
         _traceMaterial.SetFloat(ZoneDepthFadeID, profile.DistanceFade.Value);
+
+        // The sample pass reads the same distance fade, so the range matches what the shader shows.
+        if (_agcMaterial)
+        {
+            _agcMaterial!.SetFloat(ZoneSensorFxID, 1f);
+            _agcMaterial.SetFloat(ZoneDepthFadeID, profile.DistanceFade.Value);
+        }
+
+        var autoGain = profile.AutoGain.Value && _agcValid;
+
+        _traceMaterial.SetFloat(AgcOnID, autoGain ? 1f : 0f);
+        _traceMaterial.SetFloat(AgcLowID, _agcLow);
+        _traceMaterial.SetFloat(AgcHighID, _agcHigh);
     }
 
     private void AllocateRenderTexture()
@@ -554,6 +726,7 @@ public class FusionThermalZoneCamera : MonoBehaviour
             Instance = null;
         }
 
+        ReleaseAutoGain();
         ReleaseRenderTexture();
         Shader.SetGlobalTexture(ThermalRtID, Texture2D.blackTexture);
 

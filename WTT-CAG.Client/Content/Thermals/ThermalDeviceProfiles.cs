@@ -48,6 +48,7 @@ public static class ThermalDeviceProfiles
             zoneShape: 0, rectFromHud: false, rectWidth: 532.3944f, rectHeight: 587.6526f, rectOffsetX: 225.3521f, rectInset: 21.12676f, rectSoftness: 0.009042257f,
             clipToTubes: true, tubeMaskScale: 0.7816901f, tubeMaskSoftness: 0.1030986f,
             heatKeyOnly: true,
+            autoGain: true,
             traceThreshold: 0.2530517f, traceSoftness: 0.3685446f, traceIntensity: 1.838498f, outlineWidth: 0.003840375f,
             fxNoise: true, fxFpsStuck: true, fxMotionBlur: true, fxGlitch: true,
             overlayOpacity: 0.6995305f, overlayTint: new Color(0f, 0.9529412f, 1f, 1f),
@@ -138,6 +139,7 @@ public static class ThermalDeviceProfiles
         float heatKeySoftness = 0.08f,
         float heatKeyBackground = 0f,
         float heatFloor = 0f,
+        bool autoGain = false,
         float heatGain = 2.5f,
         float heatPower = 0.6f,
         float traceThreshold = 0.30f,
@@ -210,6 +212,7 @@ public static class ThermalDeviceProfiles
         profile.HotColor.Default = hot ?? new Color(1.0f, 0.357f, 0.0f, 1f);
         profile.ColdColor.Default = cold ?? new Color(0.0f, 0.02f, 0.0f, 1f);
         profile.HeatFloor.Default = heatFloor;
+        profile.AutoGain.Default = autoGain;
         profile.HeatGain.Default = heatGain;
         profile.HeatPower.Default = heatPower;
         profile.TraceThreshold.Default = traceThreshold;

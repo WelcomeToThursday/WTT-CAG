@@ -99,6 +99,9 @@ public class ThermalDeviceProfile(string name, string templateId)
     public readonly ThermalSetting<Color> HotColor = new();
     public readonly ThermalSetting<Color> ColdColor = new();
     public readonly ThermalSetting<float> HeatFloor = new();
+
+    // Automatic gain control: heat is stretched to the scene's own range before Heat Floor and the rest.
+    public readonly ThermalSetting<bool> AutoGain = new();
     public readonly ThermalSetting<float> HeatGain = new();
     public readonly ThermalSetting<float> HeatPower = new();
     public readonly ThermalSetting<float> TraceThreshold = new();
