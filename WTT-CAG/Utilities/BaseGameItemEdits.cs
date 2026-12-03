@@ -41,14 +41,16 @@ public class BaseGameItemEdits(
                     ModifySlotFilters(item, 0, 0, [
                         "6974ce066e50d4be623b8d9b",
                         "6974cf52ee1fb8a0683b8d9d",
-                        "6af8bebd979735ba4efe9805"
+                        "6af8bebd979735ba4efe9805",
+                        "5c11046cd174af02a012e42b"
                     ]);
                     break; //Pushing DTNVGs to Black Wilcox
                 case "689b8883b49f27df1c0873f8":
                     ModifySlotFilters(item, 0, 0, [
                         "6974ce066e50d4be623b8d9b",
                         "6974cf52ee1fb8a0683b8d9d",
-                        "6af8bebd979735ba4efe9805"
+                        "6af8bebd979735ba4efe9805",
+                        "6af9ccf0250e9b143053f7c8"
                     ]);
                     break; //Pushing DTNVGs to Tan Wilcox
                 case "5f60b34a41e30a4ab12a6947":
