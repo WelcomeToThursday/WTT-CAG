@@ -1147,7 +1147,7 @@
     "currencyId": "MONEY_ROUBLES",
     "price": 155305
   },
-  { // Giena Tactics Alligator cloak over Velocity BOSS Rugby - MultiCam Tropic
+ /* { // Giena Tactics Alligator cloak over Velocity BOSS Rugby - MultiCam Tropic
     "type": "top",
     "suiteId": "6b1065cfc5cdf39f1abfe7fe",
     "outfitId": "6b1065d09021cc702e4bc5f2",
@@ -1271,7 +1271,7 @@
     "price": 85000,
     "questRequirements": [],
     "achievementRequirements": []
-  },
+  }, */
   { // Patagonia PCU Level 5 - CADPAT Arctic
     "type": "top",
     "suiteId": "6b1065e1673e886309b020c9",
