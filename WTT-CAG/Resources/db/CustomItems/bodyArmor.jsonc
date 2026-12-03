@@ -1,5 +1,5 @@
 {
-  "697df0ab5e5a47675734105c": {
+  "697df0ab5e5a47675734105c": { // CQC Rhino | DPM
     "itemTplToClone": "60a3c68c37ea821725773ef5",
     "parentId": "5448e54d4bdc2dcc718b4568",
     "handbookParentId": "5b5f701386f774093f2ecf0f",
@@ -14,6 +14,7 @@
       "mousePenalty": 0,
       "speedPenaltyPercent": -1,
       "weaponErgonomicPenalty": -1,
+      "BackgroundColor": "blue",
       "Grids": [],
       "Slots": [
         {
@@ -352,7 +353,8 @@
         "rcid": ""
       },
       "Width": 3,
-      "Height": 3
+      "Height": 3,
+      "BackgroundColor": "blue"
     },
     "locales": {
       "en": {
