@@ -29,22 +29,22 @@
       "TacticalVest": {
         "6b0bd83e795ca997f6bff4e3": 4000
       }
-    }
-  },
-  "mods": {
-    "6b0bd83e795ca997f6bff4e3": {
-      "Back_plate": [
-        "6a9228c5d3830f24b7d467dd"
-      ],
-      "Front_plate": [
-        "6a9228c5d3830f24b7d467dd"
-      ],
-      "Soft_armor_back": [
-        "6570df9c615f54368b04fca9"
-      ],
-      "Soft_armor_front": [
-        "6570df294cc0d2ab1e05ed74"
-      ]
+    },
+    "mods": {
+      "6b0bd83e795ca997f6bff4e3": {
+        "Back_plate": [
+          "6a9228c5d3830f24b7d467dd"
+        ],
+        "Front_plate": [
+          "6a9228c5d3830f24b7d467dd"
+        ],
+        "Soft_armor_back": [
+          "6570df9c615f54368b04fca9"
+        ],
+        "Soft_armor_front": [
+          "6570df294cc0d2ab1e05ed74"
+        ]
+      }
     }
   }
 }
