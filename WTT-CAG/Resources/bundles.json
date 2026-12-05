@@ -434,6 +434,13 @@
       ]
     },
     {
+      "key": "Bodywear/armoredRigs/mbav/crye_mbav_marsoc.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "cubemaps"
+      ]
+    },
+    {
       "key": "Bodywear/armoredRigs/MSV/cr_msv_gen2_gunner.bundle",
       "dependencyKeys": [
         "shaders",
@@ -705,6 +712,13 @@
       ]
     },
     {
+      "key": "Bodywear/bodyArmor/mbav/crye_mbav_slick_punisher.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "cubemaps"
+      ]
+    },
+    {
       "key": "Bodywear/bodyArmor/tv119/armor_vest_tv119_mc.bundle",
       "dependencyKeys": [
         "cubemaps",
@@ -716,6 +730,13 @@
       "dependencyKeys": [
         "cubemaps",
         "shaders"
+      ]
+    },
+    {
+      "key": "Bodywear/bodyArmor/uspc/perroz_uspc_armor_slick.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "cubemaps"
       ]
     },
     {
@@ -850,6 +871,14 @@
       ]
     },
     {
+      "key": "Bodywear/unarmoredRigs/spiritus_34a/rig_spiritus_34a_winter.bundle",
+      "dependencyKeys": [
+        "assets/commonassets/physics/physicsmaterials.bundle",
+        "shaders",
+        "cubemaps"
+      ]
+    },
+    {
       "key": "Bodywear/unarmoredRigs/spiritus_thing3/item_equipment_rig_ss_thing3_rg.bundle",
       "dependencyKeys": [
         "assets/content/items/mods/magazines/mag_vss_tochmash_sr3m130_9x39_30.bundle",
@@ -964,9 +993,55 @@
       ]
     },
     {
+      "key": "Clothing/Hands/leafsuit/gator_mct_hands.bundle",
+      "dependencyKeys": [
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Clothing/Hands/leafsuit/goblin_atacs_hands.bundle",
+      "dependencyKeys": [
+        "Clothing/Uppers/leafsuit/goblin_shared.bundle",
+        "shaders",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Clothing/Hands/leafsuit/goblin_oakleaf_hands.bundle",
+      "dependencyKeys": [
+        "Clothing/Uppers/leafsuit/goblin_shared.bundle",
+        "shaders",
+        "cubemaps"
+      ]
+    },
+    {
       "key": "Clothing/Hands/OPS_MGS_TTsKO/ttsko_bear_ops_hands.bundle",
       "dependencyKeys": [
         "shaders"
+      ]
+    },
+    {
+      "key": "Clothing/Hands/pcu/pcu_cadpat_a_hands.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "Clothing/Uppers/pcu/pcu_shared.bundle",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Clothing/Hands/pcu/pcu_cadpat_tw_hands.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "Clothing/Uppers/pcu/pcu_shared.bundle",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Clothing/Hands/pcu/pcu_marpat_d_hands.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "Clothing/Uppers/pcu/pcu_shared.bundle"
       ]
     },
     {
@@ -1196,6 +1271,22 @@
       ]
     },
     {
+      "key": "Clothing/Lowers/leafsuit/goblin_atacs_pants.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "Clothing/Uppers/leafsuit/goblin_shared.bundle",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Clothing/Lowers/leafsuit/goblin_oakleaf_pants.bundle",
+      "dependencyKeys": [
+        "cubemaps",
+        "Clothing/Uppers/leafsuit/goblin_shared.bundle",
+        "shaders"
+      ]
+    },
+    {
       "key": "Clothing/Lowers/lower_usec_std.bundle",
       "dependencyKeys": [
         "shaders",
@@ -1365,6 +1456,36 @@
       ]
     },
     {
+      "key": "Clothing/Uppers/leafsuit/gator_mct_top.bundle",
+      "dependencyKeys": [
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Clothing/Uppers/leafsuit/goblin_atacs.bundle",
+      "dependencyKeys": [
+        "Clothing/Uppers/leafsuit/goblin_shared.bundle",
+        "shaders",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Clothing/Uppers/leafsuit/goblin_oakleaf_top.bundle",
+      "dependencyKeys": [
+        "Clothing/Uppers/leafsuit/goblin_shared.bundle",
+        "shaders",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Clothing/Uppers/leafsuit/goblin_shared.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "cubemaps"
+      ]
+    },
+    {
       "key": "Clothing/Uppers/NPC_UNTAR_PANTERA/untar_pol_top.bundle",
       "dependencyKeys": [
         "shaders"
@@ -1375,6 +1496,33 @@
       "dependencyKeys": [
         "shaders"
       ]
+    },
+    {
+      "key": "Clothing/Uppers/pcu/pcu_cadpat_a.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "Clothing/Uppers/pcu/pcu_shared.bundle",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Clothing/Uppers/pcu/pcu_cadpat_tw.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "Clothing/Uppers/pcu/pcu_shared.bundle",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Clothing/Uppers/pcu/pcu_marpat_d.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "Clothing/Uppers/pcu/pcu_shared.bundle"
+      ]
+    },
+    {
+      "key": "Clothing/Uppers/pcu/pcu_shared.bundle",
+      "dependencyKeys": []
     },
     {
       "key": "Clothing/Uppers/qilo_puffer/upper_qilo_puffer_aor1.bundle",
@@ -2436,60 +2584,88 @@
       ]
     },
     {
-      "key": "Headwear/helmets/tor-2/cover_tor_2_atacs_fg.bundle",
+      "key": "Headwear/helmets/tor-2/cover_tor_atacs_fg.bundle",
       "dependencyKeys": [
-        "Headwear/helmets/tor-2/cover_tor_2_black.bundle",
-        "cubemaps",
+        "Headwear/helmets/tor-2/cover_tor_carpet.bundle",
         "shaders",
-        "assets/commonassets/physics/physicsmaterials.bundle"
+        "cubemaps"
       ]
     },
     {
-      "key": "Headwear/helmets/tor-2/cover_tor_2_black.bundle",
+      "key": "Headwear/helmets/tor-2/cover_tor_black.bundle",
       "dependencyKeys": [
-        "cubemaps",
+        "Headwear/helmets/tor-2/cover_tor_carpet.bundle",
         "shaders",
-        "assets/commonassets/physics/physicsmaterials.bundle"
+        "cubemaps"
       ]
     },
     {
-      "key": "Headwear/helmets/tor-2/cover_tor_2_coyote_tan.bundle",
+      "key": "Headwear/helmets/tor-2/cover_tor_carpet.bundle",
       "dependencyKeys": [
-        "Headwear/helmets/tor-2/cover_tor_2_black.bundle",
-        "cubemaps",
         "shaders",
-        "assets/commonassets/physics/physicsmaterials.bundle"
+        "cubemaps"
       ]
     },
     {
-      "key": "Headwear/helmets/tor-2/cover_tor_2_emr.bundle",
+      "key": "Headwear/helmets/tor-2/cover_tor_emr.bundle",
       "dependencyKeys": [
-        "Headwear/helmets/tor-2/cover_tor_2_black.bundle",
-        "cubemaps",
+        "Headwear/helmets/tor-2/cover_tor_carpet.bundle",
         "shaders",
-        "assets/commonassets/physics/physicsmaterials.bundle"
+        "cubemaps"
       ]
     },
     {
-      "key": "Headwear/helmets/tor-2/cover_tor_2_emr_winter.bundle",
+      "key": "Headwear/helmets/tor-2/cover_tor_multicam.bundle",
       "dependencyKeys": [
-        "Headwear/helmets/tor-2/cover_tor_2_black.bundle",
-        "cubemaps",
+        "Headwear/helmets/tor-2/cover_tor_carpet.bundle",
         "shaders",
-        "assets/commonassets/physics/physicsmaterials.bundle"
+        "cubemaps"
       ]
     },
     {
-      "key": "Headwear/helmets/tor-2/item_equipment_helmet_tor_2.bundle",
+      "key": "Headwear/helmets/tor-2/cover_tor_olive.bundle",
       "dependencyKeys": [
-        "shaders"
+        "Headwear/helmets/tor-2/cover_tor_carpet.bundle",
+        "shaders",
+        "cubemaps"
       ]
     },
     {
-      "key": "Headwear/helmets/tor-2/item_equipment_helmet_tor_2_black.bundle",
+      "key": "Headwear/helmets/tor-2/helmet_npp_tor_2_l.bundle",
       "dependencyKeys": [
         "shaders",
-        "Headwear/helmets/tor-2/item_equipment_helmet_tor_2.bundle"
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Headwear/helmets/tor-2/helmet_npp_tor_2_m.bundle",
+      "dependencyKeys": [
+        "Headwear/helmets/tor-2/helmet_npp_tor_2_l.bundle",
+        "shaders",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Headwear/helmets/tor-2/helmet_npp_tor_l.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Headwear/helmets/tor-2/helmet_npp_tor_m.bundle",
+      "dependencyKeys": [
+        "Headwear/helmets/tor-2/helmet_npp_tor_l.bundle",
+        "shaders",
+        "cubemaps"
+      ]
+    },
+    {
+      "key": "Headwear/helmets/tor-2/helmet_npp_tor_s.bundle",
+      "dependencyKeys": [
+        "Headwear/helmets/tor-2/helmet_npp_tor_l.bundle",
+        "shaders",
+        "cubemaps"
       ]
     },
     {
@@ -2510,6 +2686,14 @@
       ]
     },
     {
+      "key": "Headwear/masks/balavlava_atacs.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "cubemaps",
+        "assets/commonassets/physics/physicsmaterials.bundle"
+      ]
+    },
+    {
       "key": "Headwear/masks/gas_mask_m50_black.bundle",
       "dependencyKeys": [
         "Headwear/masks/gas_mask_m50_textures.bundle",
@@ -2517,7 +2701,6 @@
         "shaders"
       ]
     },
-    
     {
       "key": "Headwear/masks/gas_mask_m50_green.bundle",
       "dependencyKeys": [
@@ -2673,167 +2856,6 @@
         "shaders",
         "cubemaps"
       ]
-    },
-
-    {
-      "key": "Clothing/Uppers/leafsuit/goblin_shared.bundle",
-      "dependencyKeys": [
-        "cubemaps",
-        "shaders"
-      ]
-    },
-   
-    {
-      "key": "Clothing/Uppers/pcu/pcu_shared.bundle",
-      "dependencyKeys": []
-    },
-    {
-      "key": "Headwear/masks/balavlava_atacs.bundle",
-      "dependencyKeys": [
-        "Clothing/Uppers/leafsuit/goblin_shared.bundle",
-        "assets/commonassets/physics/physicsmaterials.bundle",
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Bodywear/unarmoredRigs/spiritus_34a/rig_spiritus_34a_winter.bundle",
-      "dependencyKeys": [
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Clothing/Hands/leafsuit/gator_mct_hands.bundle",
-      "dependencyKeys": [
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Clothing/Hands/leafsuit/goblin_atacs_hands.bundle",
-      "dependencyKeys": [
-        "Clothing/Uppers/leafsuit/goblin_shared.bundle",
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Clothing/Hands/leafsuit/goblin_oakleaf_hands.bundle",
-      "dependencyKeys": [
-        "Clothing/Uppers/leafsuit/goblin_shared.bundle",
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Clothing/Hands/pcu/pcu_cadpat_a_hands.bundle",
-      "dependencyKeys": [
-        "Clothing/Uppers/pcu/pcu_shared.bundle",
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Clothing/Hands/pcu/pcu_cadpat_tw_hands.bundle",
-      "dependencyKeys": [
-        "Clothing/Uppers/pcu/pcu_shared.bundle",
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Clothing/Hands/pcu/pcu_marpat_d_hands.bundle",
-      "dependencyKeys": [
-        "Clothing/Uppers/pcu/pcu_shared.bundle",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Clothing/Lowers/leafsuit/goblin_atacs_pants.bundle",
-      "dependencyKeys": [
-        "Clothing/Uppers/leafsuit/goblin_shared.bundle",
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Clothing/Lowers/leafsuit/goblin_oakleaf_pants.bundle",
-      "dependencyKeys": [
-        "Clothing/Uppers/leafsuit/goblin_shared.bundle",
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Clothing/Uppers/leafsuit/gator_mct_top.bundle",
-      "dependencyKeys": [
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Clothing/Uppers/leafsuit/goblin_atacs.bundle",
-      "dependencyKeys": [
-        "Clothing/Uppers/leafsuit/goblin_shared.bundle",
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Clothing/Uppers/leafsuit/goblin_oakleaf_top.bundle",
-      "dependencyKeys": [
-        "Clothing/Uppers/leafsuit/goblin_shared.bundle",
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    
-    {
-      "key": "Clothing/Uppers/pcu/pcu_cadpat_a.bundle",
-      "dependencyKeys": [
-        "Clothing/Uppers/pcu/pcu_shared.bundle",
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Clothing/Uppers/pcu/pcu_cadpat_tw.bundle",
-      "dependencyKeys": [
-        "Clothing/Uppers/pcu/pcu_shared.bundle",
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Clothing/Uppers/pcu/pcu_marpat_d.bundle",
-      "dependencyKeys": [
-        "Clothing/Uppers/pcu/pcu_shared.bundle",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Bodywear/armoredRigs/mbav/crye_mbav_marsoc.bundle",
-      "dependencyKeys": [
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Bodywear/bodyArmor/mbav/crye_mbav_slick_punisher.bundle",
-      "dependencyKeys": [
-        "cubemaps",
-        "shaders"
-      ]
-    },
-    {
-      "key": "Bodywear/bodyArmor/uspc/perroz_uspc_armor_slick.bundle",
-      "dependencyKeys": [
-        "cubemaps",
-        "shaders"
-      ]
     }
-   
-    
   ]
 }
