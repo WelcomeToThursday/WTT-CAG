@@ -3381,248 +3381,6 @@
       }
     ]
   },
-  "69d6dc1fabe158a296906d46": { // NPP KIASS Tor-2 helmet
-    "itemTplToClone": "65719f0775149d62ce0a670b",
-    "parentId": "5a341c4086f77401f2541505",
-    "handbookParentId": "5b47574386f77428ca22b330",
-    "overrideProperties": {
-      "Prefab": {
-        "path": "Headwear/helmets/tor-2/item_equipment_helmet_tor_2_black.bundle",
-        "rcid": ""
-      },
-      "ConflictingItems": [
-        "5e4d34ca86f774264f758330",
-        "5f60cd6cf2bcbb675b00dac6"
-      ],
-      "Slots": [
-        {
-          "_id": "69d6dc741c30be704b906d4d",
-          "_mergeSlotWithChildren": false,
-          "_name": "mod_cover",
-          "_parent": "69d6dc1fabe158a296906d46",
-          "_props": {
-            "filters": [
-              {
-                "Filter": [
-                  "69d6dcfb46cc268b92906d4e",
-                  "69d6df1e2053bc5e41906d4f",
-                  "69d6df883c2d93f229906d51",
-                  "69d6dfa9f3b8a5d1b4906d52",
-                  "69d6dfc41d822714a7906d53"
-                ],
-                "Shift": 0
-              }
-            ]
-          },
-          "_proto": "55d30c4c4bdc2db4468b457e",
-          "_required": false
-        },
-        {
-          "_id": "69d6dc447a7b8862b1906d47",
-          "_mergeSlotWithChildren": false,
-          "_name": "mod_equipment_000",
-          "_parent": "69d6dc1fabe158a296906d46",
-          "_props": {
-            "filters": [
-              {
-                "Filter": [
-                  "65719f9ef392ad76c50a2ec8"
-                ],
-                "Shift": 0
-              }
-            ]
-          },
-          "_proto": "55d30c4c4bdc2db4468b457e",
-          "_required": false
-        },
-        {
-          "_id": "69d6dc46e43af4f88b906d48",
-          "_mergeSlotWithChildren": false,
-          "_name": "mod_nvg",
-          "_parent": "69d6dc1fabe158a296906d46",
-          "_props": {
-            "filters": [
-              {
-                "Filter": [
-                  "5c0558060db834001b735271",
-                  "5a16b8a9fcdbcb00165aa6ca"
-                ],
-                "Shift": 0
-              }
-            ]
-          },
-          "_proto": "55d30c4c4bdc2db4468b457e",
-          "_required": false
-        },
-        {
-          "_id": "69d6dc4812e1f268b1906d49",
-          "_mergeSlotWithChildren": false,
-          "_name": "mod_mount",
-          "_parent": "69d6dc1fabe158a296906d46",
-          "_props": {
-            "filters": [
-              {
-                "Filter": [
-                  "5a398b75c4a282000a51a266",
-                  "5a398ab9c4a282000c5a9842"
-                ],
-                "Shift": 0
-              }
-            ]
-          },
-          "_proto": "55d30c4c4bdc2db4468b457e",
-          "_required": false
-        },
-        {
-          "_id": "69d6dc4a70f0945453906d4a",
-          "_mergeSlotWithChildren": true,
-          "_name": "Helmet_top",
-          "_parent": "69d6dc1fabe158a296906d46",
-          "_props": {
-            "filters": [
-              {
-                "Filter": [
-                  "657fa0fcd4caf976440afe3e"
-                ],
-                "Plate": "657fa0fcd4caf976440afe3e",
-                "armorColliders": [
-                  "ParietalHead"
-                ],
-                "armorPlateColliders": [],
-                "bluntDamageReduceFromSoftArmor": false,
-                "locked": true
-              }
-            ]
-          },
-          "_proto": "64479fdf9731c8fadc0642c1",
-          "_required": true
-        },
-        {
-          "_id": "69d6dc4c9980f132fa906d4b",
-          "_mergeSlotWithChildren": true,
-          "_name": "Helmet_back",
-          "_parent": "69d6dc1fabe158a296906d46",
-          "_props": {
-            "filters": [
-              {
-                "Filter": [
-                  "657fa168e9433140ad0baf8e"
-                ],
-                "Plate": "657fa168e9433140ad0baf8e",
-                "armorColliders": [
-                  "BackHead"
-                ],
-                "armorPlateColliders": [],
-                "bluntDamageReduceFromSoftArmor": false,
-                "locked": true
-              }
-            ]
-          },
-          "_proto": "64479fdf9731c8fadc0642c1",
-          "_required": true
-        },
-        {
-          "_id": "69d6dc4f66bd011b4f906d4c",
-          "_mergeSlotWithChildren": true,
-          "_name": "Helmet_ears",
-          "_parent": "69d6dc1fabe158a296906d46",
-          "_props": {
-            "filters": [
-              {
-                "Filter": [
-                  "657fa186d4caf976440afe42"
-                ],
-                "Plate": "657fa186d4caf976440afe42",
-                "armorColliders": [
-                  "Ears"
-                ],
-                "armorPlateColliders": [],
-                "bluntDamageReduceFromSoftArmor": false,
-                "locked": true
-              }
-            ]
-          },
-          "_proto": "64479fdf9731c8fadc0642c1",
-          "_required": true
-        }
-      ]
-    },
-    "locales": {
-      "en": {
-        "name": "NPP KlASS Tor-2 helmet",
-        "shortName": "Tor-2",
-        "description": "NPP KlASS Tor-2 is an assault protective helmet with a removable bullet-resistant visor and an integrated system for installing additional equipment (NVG, headsets, tactical lights, cameras, IR strobe lights, etc.)."
-      }
-    },
-    "addtoInventorySlots": [
-      "Headwear"
-    ],
-    "addtoModSlots": false,
-    "modSlot": [],
-    "addtoTraders": false,
-    "fleaPriceRoubles": 55962,
-    "handbookPriceRoubles": 25029,
-    "addtoStaticLootContainers": true,
-    "staticLootContainers": [
-      {
-        "containerName": "LOOTCONTAINER_AIRDROP_WEAPON_CRATE",
-        "probability": 74
-      },
-      {
-        "containerName": "LOOTCONTAINER_WEAPON_BOX_4X4",
-        "probability": 60
-      },
-      {
-        "containerName": "LOOTCONTAINER_WEAPON_BOX_5X2",
-        "probability": 50
-      },
-      {
-        "containerName": "LOOTCONTAINER_WEAPON_BOX_6X3",
-        "probability": 100
-      }
-    ],
-    "addWeaponPreset": true,
-    "weaponPresets": [
-      {
-        "_changeWeaponName": false,
-        "_encyclopedia": "69d6dc1fabe158a296906d46",
-        "_id": "69d6e154d17db09cc7906d59",
-        "_items": [
-          {
-            "_id": "69d6e148e5a9ee4ee5906d57",
-            "_tpl": "69d6dc1fabe158a296906d46",
-            "upd": {
-              "Repairable": {
-                "MaxDurability": 100,
-                "Durability": 100
-              }
-            }
-          },
-          {
-            "_id": "69d6e146e78812f375906d56",
-            "_tpl": "657fa0fcd4caf976440afe3e",
-            "slotId": "Helmet_top",
-            "parentId": "69d6e148e5a9ee4ee5906d57"
-          },
-          {
-            "_id": "69d6e14603a502a0da906d55",
-            "_tpl": "657fa168e9433140ad0baf8e",
-            "slotId": "Helmet_back",
-            "parentId": "69d6e148e5a9ee4ee5906d57"
-          },
-          {
-            "_id": "69d6e145c9f2c14071906d54",
-            "_tpl": "657fa186d4caf976440afe42",
-            "slotId": "Helmet_ears",
-            "parentId": "69d6e148e5a9ee4ee5906d57"
-          }
-        ],
-        "_name": "Helmet Tor-2 Black Stock Preset",
-        "_parent": "69d6e148e5a9ee4ee5906d57",
-        "_type": "Preset"
-      }
-    ]
-  },
   "69e7344dc0d143efe0be98c2": { // 6B27 helmet (Flora cover)
     "itemTplToClone": "5a7c4850e899ef00150be885",
     "parentId": "5a341c4086f77401f2541505",
@@ -6527,6 +6285,251 @@
         ],
         "_name": "Helmet Vityaz-S Face Shield Preset",
         "_parent": "6aebbe1ad4357e98499e5c01",
+        "_type": "Preset"
+      }
+    ]
+  },
+  "69d6dc1fabe158a296906d46": { // TOR-2 M helmet (Olive Drab)
+    "itemTplToClone": "5aa7e276e5b5b000171d0647",
+    "parentId": "5a341c4086f77401f2541505",
+    "handbookParentId": "5b47574386f77428ca22b330",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Headwear/helmets/tor-2/helmet_npp_tor_2_m.bundle",
+        "rcid": ""
+      },
+      "Name": "helmet_npp_tor_2_m",
+      "Weight": 2.2,
+      "mousePenalty": -1,
+      "speedPenaltyPercent": 0,
+      "weaponErgonomicPenalty": -2,
+      "CanSellOnRagfair": false,
+      "Slots": [
+        {
+          "_id": "6b14657f8fe45596b3f9b5d9",
+          "_mergeSlotWithChildren": false,
+          "_name": "mod_cover",
+          "_parent": "69d6dc1fabe158a296906d46",
+          "_props": {
+            "filters": [
+              {
+                "Filter": [
+                  "69d6dcfb46cc268b92906d4e",
+                  "69d6df1e2053bc5e41906d4f",
+                  "69d6df883c2d93f229906d51",
+                  "69d6dfa9f3b8a5d1b4906d52",
+                  "69d6dfc41d822714a7906d53",
+                  "6b146559455f5d2253f9b5d8"
+                ],
+                "Shift": 0
+              }
+            ]
+          },
+          "_proto": "55d30c4c4bdc2db4468b457e",
+          "_required": false
+        },
+        {
+          "_id": "6b145b9ea3319e9943f9b5cb",
+          "_mergeSlotWithChildren": false,
+          "_name": "mod_equipment_000",
+          "_parent": "69d6dc1fabe158a296906d46",
+          "_props": {
+            "filters": [
+              {
+                "Filter": [
+                  "65719f9ef392ad76c50a2ec8"
+                ],
+                "Shift": 0
+              }
+            ]
+          },
+          "_proto": "55d30c4c4bdc2db4468b457e",
+          "_required": false
+        },
+        {
+          "_id": "6b145ba1d02d2fa158f9b5cc",
+          "_mergeSlotWithChildren": false,
+          "_name": "mod_nvg",
+          "_parent": "69d6dc1fabe158a296906d46",
+          "_props": {
+            "filters": [
+              {
+                "Filter": [
+                  "5c0558060db834001b735271",
+                  "5a16b8a9fcdbcb00165aa6ca"
+                ],
+                "Shift": 0
+              }
+            ]
+          },
+          "_proto": "55d30c4c4bdc2db4468b457e",
+          "_required": false
+        },
+        {
+          "_id": "6b145ba3d005b87eb3f9b5cd",
+          "_mergeSlotWithChildren": false,
+          "_name": "mod_mount",
+          "_parent": "69d6dc1fabe158a296906d46",
+          "_props": {
+            "filters": [
+              {
+                "Filter": [
+                  "5a398b75c4a282000a51a266",
+                  "5a398ab9c4a282000c5a9842"
+                ],
+                "Shift": 0
+              }
+            ]
+          },
+          "_proto": "55d30c4c4bdc2db4468b457e",
+          "_required": false
+        },
+        {
+          "_id": "6b145ba5eca66bf2a6f9b5ce",
+          "_mergeSlotWithChildren": true,
+          "_name": "Helmet_top",
+          "_parent": "69d6dc1fabe158a296906d46",
+          "_props": {
+            "filters": [
+              {
+                "Filter": [
+                  "657fa0fcd4caf976440afe3e"
+                ],
+                "Plate": "657fa0fcd4caf976440afe3e",
+                "armorColliders": [
+                  "ParietalHead"
+                ],
+                "armorPlateColliders": [],
+                "bluntDamageReduceFromSoftArmor": false,
+                "locked": true
+              }
+            ]
+          },
+          "_proto": "64479fdf9731c8fadc0642c1",
+          "_required": true
+        },
+        {
+          "_id": "6b145bb292f23df029f9b5cf",
+          "_mergeSlotWithChildren": true,
+          "_name": "Helmet_back",
+          "_parent": "69d6dc1fabe158a296906d46",
+          "_props": {
+            "filters": [
+              {
+                "Filter": [
+                  "657fa168e9433140ad0baf8e"
+                ],
+                "Plate": "657fa168e9433140ad0baf8e",
+                "armorColliders": [
+                  "BackHead"
+                ],
+                "armorPlateColliders": [],
+                "bluntDamageReduceFromSoftArmor": false,
+                "locked": true
+              }
+            ]
+          },
+          "_proto": "64479fdf9731c8fadc0642c1",
+          "_required": true
+        },
+        {
+          "_id": "6b145c99a39731060af9b5d2",
+          "_mergeSlotWithChildren": true,
+          "_name": "Helmet_ears",
+          "_parent": "69d6dc1fabe158a296906d46",
+          "_props": {
+            "filters": [
+              {
+                "Filter": [
+                  "6b145c3d8377ae8c8ff9b5d1"
+                ],
+                "Plate": "6b145c3d8377ae8c8ff9b5d1",
+                "armorColliders": [
+                  "Ears"
+                ],
+                "armorPlateColliders": [],
+                "bluntDamageReduceFromSoftArmor": false,
+                "locked": true
+              }
+            ]
+          },
+          "_proto": "64479fdf9731c8fadc0642c1",
+          "_required": true
+        }
+      ]
+    },
+    "locales": {
+      "en": {
+        "name": "NPP KlASS TOR-2 M helmet (Olive Drab)",
+        "shortName": "TOR-2 M",
+        "description": "NPP KlASS Tor-2 M (Mid-Cut) is an assault protective helmet with a removable bullet-resistant visor and an integrated system for installing additional equipment (NVG, headsets, tactical lights, cameras, IR strobe lights, etc.)."
+      }
+    },
+    "fleaPriceRoubles": 10,
+    "handbookPriceRoubles": 68523,
+    "addtoInventorySlots": [],
+    "addtoModSlots": false,
+    "modSlot": [],
+    "addtoTraders": false,
+    "traders": {},
+    "addtoBots": false,
+    "addtoStaticLootContainers": false,
+    "staticLootContainers": [
+      {
+        "containerName": "LOOTCONTAINER_AIRDROP_WEAPON_CRATE",
+        "probability": 15
+      },
+      {
+        "containerName": "LOOTCONTAINER_WEAPON_BOX_4X4",
+        "probability": 1
+      },
+      {
+        "containerName": "LOOTCONTAINER_WEAPON_BOX_5X2",
+        "probability": 2
+      },
+      {
+        "containerName": "LOOTCONTAINER_WEAPON_BOX_6X3",
+        "probability": 4
+      }
+    ],
+    "addWeaponPreset": true,
+    "weaponPresets": [
+      {
+        "_changeWeaponName": false,
+        "_encyclopedia": "69d6dc1fabe158a296906d46",
+        "_id": "6b145c9c426ae7a47cf9b5d3",
+        "_items": [
+          {
+            "_id": "6b145c9c29bcb8b9f7f9b5d4",
+            "_tpl": "69d6dc1fabe158a296906d46",
+            "upd": {
+              "Repairable": {
+                "MaxDurability": 100,
+                "Durability": 100
+              }
+            }
+          },
+          {
+            "_id": "6b145ca201f977e963f9b5d7",
+            "_tpl": "657fa0fcd4caf976440afe3e",
+            "slotId": "Helmet_top",
+            "parentId": "6b145c9c29bcb8b9f7f9b5d4"
+          },
+          {
+            "_id": "6b145ca1996437d27bf9b5d6",
+            "_tpl": "657fa168e9433140ad0baf8e",
+            "slotId": "Helmet_back",
+            "parentId": "6b145c9c29bcb8b9f7f9b5d4"
+          },
+          {
+            "_id": "6b145ca145f3fe2401f9b5d5",
+            "_tpl": "6b145c3d8377ae8c8ff9b5d1",
+            "slotId": "Helmet_ears",
+            "parentId": "6b145c9c29bcb8b9f7f9b5d4"
+          }
+        ],
+        "_name": "Helmet TOR-2 Midcut Preset",
+        "_parent": "6b145c9c29bcb8b9f7f9b5d4",
         "_type": "Preset"
       }
     ]

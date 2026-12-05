@@ -67,7 +67,7 @@ public class BaseGameItemEdits(
                     item.Properties.MaxDurability = 10;
                     break; // Making the Caiman bump shit (Armor Back)
                 case "65719f0775149d62ce0a670b":
-                    item.Properties.Prefab.Path = "Headwear/helmets/tor-2/item_equipment_helmet_tor_2.bundle"; // Tor-2 Prefab Path
+                    item.Properties.Prefab.Path = "Headwear/helmets/tor-2/helmet_npp_tor_2_l.bundle"; // Tor-2 Prefab Path
                     slotHelper.EnsureSlot(item, "mod_cover", "55d30c4c4bdc2db4468b457e", false, false, 0);
 
                     slotHelper.AddIdsToNamedSlot(item, "mod_cover",
@@ -75,7 +75,8 @@ public class BaseGameItemEdits(
                         "69d6df1e2053bc5e41906d4f",
                         "69d6df883c2d93f229906d51",
                         "69d6dfa9f3b8a5d1b4906d52",
-                        "69d6dfc41d822714a7906d53"); // Tor-2 Modslots
+                        "69d6dfc41d822714a7906d53",
+                        "6b146559455f5d2253f9b5d8"); // Tor-2 Modslots
                     break;
                 case "5b432d215acfc4771e1c6624":
                     item.Properties.Prefab.Path = "Headwear/helmets/lshz/item_equipment_helmet_lshz_highcut.bundle"; // LShZ prefab path
