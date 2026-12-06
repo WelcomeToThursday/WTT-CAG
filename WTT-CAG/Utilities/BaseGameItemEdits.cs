@@ -68,6 +68,19 @@ public class BaseGameItemEdits(
                     break; // Making the Caiman bump shit (Armor Back)
                 case "65719f0775149d62ce0a670b":
                     item.Properties.Prefab.Path = "Headwear/helmets/tor-2/helmet_npp_tor_2_l.bundle"; // Tor-2 Prefab Path
+                    item.Properties.ConflictingItems =
+                    [
+                        "5aa2ba71e5b5b000137b758f",
+                        "5a16b9fffcdbcb0176308b34",
+                        "66b5f69ea7f72d197e70bcdb",
+                        "66b5f6a28ca68c6461709ed8",
+                        "628e4e576d783146b124c64d",
+                        "66b5f68de98be930d701c00e",
+                        "6033fa48ffd42c541047f728",
+                        "5c165d832e2216398b5a7e36",
+                        "5e4d34ca86f774264f758330",
+                        "5f60cd6cf2bcbb675b00dac6"
+                    ]; // Fix Headset Compatibilities
                     slotHelper.EnsureSlot(item, "mod_cover", "55d30c4c4bdc2db4468b457e", false, false, 0);
 
                     slotHelper.AddIdsToNamedSlot(item, "mod_cover",
