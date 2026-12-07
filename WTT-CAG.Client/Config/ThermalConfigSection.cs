@@ -68,6 +68,19 @@ public class ThermalConfigSection : IConfigSection
 
         if (!TuningEnabled) { return; }
 
+        // Preserve the RGBA hex values saved by the Mono config converter.
+        if (!TomlTypeConverter.CanConvert(typeof(Color)))
+        {
+            TomlTypeConverter.AddConverter(typeof(Color), new TypeConverter
+            {
+                ConvertToString = (value, _) => ColorUtility.ToHtmlStringRGBA((Color)value),
+                ConvertToObject = (value, _) =>
+                    ColorUtility.TryParseHtmlString("#" + value.Trim().TrimStart('#'), out var color)
+                        ? color
+                        : throw new System.FormatException("Expected a hexadecimal color in RRGGBBAA format.")
+            });
+        }
+
         HeatFloor.Bind(cfg, "Thermal - Heat", "Heat Floor", "", new AcceptableValueRange<float>(0f, 1f));
         HeatGain.Bind(cfg, "Thermal - Heat", "Heat Gain", "", new AcceptableValueRange<float>(1f, 4f));
         HeatContrast.Bind(cfg, "Thermal - Heat", "Heat Contrast", "", new AcceptableValueRange<float>(0.2f, 3f));

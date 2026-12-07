@@ -78,11 +78,11 @@
         "probability": 15
       },
       {
-        "containerName": "LOOTCONTAINER_WEAPON_BOX_5X2",
+        "containerName": "5909d5ef86f77467974efbd8",
         "probability": 20
       },
       {
-        "containerName": "LOOTCONTAINER_WEAPON_BOX_6X3",
+        "containerName": "5909d76c86f77471e53d2adf",
         "probability": 40
       }
     ],
@@ -162,11 +162,11 @@
         "probability": 15
       },
       {
-        "containerName": "LOOTCONTAINER_WEAPON_BOX_5X2",
+        "containerName": "5909d5ef86f77467974efbd8",
         "probability": 20
       },
       {
-        "containerName": "LOOTCONTAINER_WEAPON_BOX_6X3",
+        "containerName": "5909d76c86f77471e53d2adf",
         "probability": 40
       }
     ],
@@ -246,11 +246,11 @@
         "probability": 15
       },
       {
-        "containerName": "LOOTCONTAINER_WEAPON_BOX_5X2",
+        "containerName": "5909d5ef86f77467974efbd8",
         "probability": 20
       },
       {
-        "containerName": "LOOTCONTAINER_WEAPON_BOX_6X3",
+        "containerName": "5909d76c86f77471e53d2adf",
         "probability": 40
       }
     ],

@@ -1,4 +1,5 @@
-﻿using EFT;
+﻿using System;
+using EFT;
 using UnityEngine;
 
 namespace WTT_CAG.Client.Content.Thermals.Bodies;
@@ -6,7 +7,7 @@ namespace WTT_CAG.Client.Content.Thermals.Bodies;
 // Cools a dead player's skin towards the surroundings, so bodies slowly fade on thermal. The game
 // otherwise leaves them at the last living temperature. Newton's law of cooling on skin surface
 // temperature; skin cools far faster than the core does.
-public class CorpseCooling : MonoBehaviour
+public class CorpseCooling(IntPtr pointer) : MonoBehaviour(pointer)
 {
     private const float AmbientCelsius = 15f;
 

@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System;
+using UnityEngine;
 using UnityEngine.Rendering;
 using WTT_CAG.Client.Core;
 
@@ -6,7 +7,7 @@ namespace WTT_CAG.Client.Content.Thermals.Fusion;
 
 // Draws the composite after the FPS camera's upscale, at full output resolution. Uses a command buffer
 // rather than OnRenderImage so the frame is never copied.
-public class FusionThermalOverlayCamera : MonoBehaviour
+public class FusionThermalOverlayCamera(IntPtr pointer) : MonoBehaviour(pointer)
 {
     private const string CameraObjectName = "WTT_CAG_FusionThermalOverlayCamera";
 

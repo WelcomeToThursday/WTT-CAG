@@ -77,7 +77,7 @@ public static class ThermalDeviceProfiles
 
     public static void RefreshActive()
     {
-        var player = Singleton<GameWorld>.Instance?.MainPlayer;
+        var player = Singleton<GameWorld>.Instantiated ? Singleton<GameWorld>.Instance?.MainPlayer : null;
 
         var overlaysEnabled = !(ThermalConfigSection.DisableThermalOverlays?.Value ?? false);
         var templateId = overlaysEnabled ? player?.NightVisionObserver?.Component?.Item?.StringTemplateId : null;

@@ -1,50 +1,41 @@
-﻿using System.Collections.Generic;
 using System;
 using System.IO;
+using System.Reflection;
 using BepInEx;
 using BepInEx.Logging;
-using BepInEx.Configuration;
-using SPT.Reflection.Patching;
+using BepInEx.Unity.IL2CPP;
+using EFT.CameraControl;
+using Il2CppInterop.Runtime.Injection;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
-//using WTT_CAG.Client.AMPArms;
 using WTT_CAG.Client.Config;
+using WTT_CAG.Client.Content.Thermals.Bodies;
 using WTT_CAG.Client.Content.Thermals;
 using WTT_CAG.Client.Content.Thermals.Fusion;
+using WTT_CAG.Client.Content.Thermals.Holosun;
 using WTT_CAG.Client.Core;
 using WTT_CAG.Client.Core.Thermal;
-using WTT_CAG.Client.Patches.NightVisionPatches;
 using WTT_CAG.Client.Patches.PlayerPatches;
 using WTT_CAG.Client.Patches.ThermalVisionPatches;
 
 namespace WTT_CAG.Client;
 
-[BepInPlugin(PluginConstants.Guid, PluginConstants.Name, PluginConstants.Version)]
-public class Plugin : BaseUnityPlugin
+[BepInDependency("com.sptushonka.core")]
+[BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
+public class Plugin : BasePlugin
 {
-    private const string ThermalBundleName = "ThermalTraceOverlay.bundle";
+    private const string ThermalBundleName = "thermaltraceoverlay.bundle";
     private const string HudBundleName = "thermalhud.bundle";
 
     internal static ManualLogSource? logger;
-    private static ConfigFile? _configFile;
-    internal static string? PluginFolder;
-
-    //internal static Dictionary<string, HelmetSlotConfigSection> HelmetConfigs = new();
-    //internal static readonly List<CAGConfigurationManagerAttributes> AMPEditorAttributes = [];
+    private static readonly string PluginFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!;
 
     // Kept open after startup so device overlay textures can be loaded by name later.
     internal static AssetBundle? Bundle;
 
-   // internal static void RegisterHelmet(HelmetSlotConfigSection section)
-   // {
-    //    ((IConfigSection)section).Init(_configFile!);
-    //    HelmetConfigs.Add(section.HelmetTpl!, section);
-   // }
-
-    private void Awake()
+    public override void Load()
     {
-        logger = Logger;
-        _configFile = Config;
-        PluginFolder = Path.GetDirectoryName(Info.Location);
+        logger = Log;
 
         new KeyboardConfigSection().Init(Config);
         new ThermalConfigSection().Init(Config);
@@ -53,33 +44,23 @@ public class Plugin : BaseUnityPlugin
         // bundle has loaded. A missing bundle does not stop the rest of the plugin.
         if (LoadThermalAssets())
         {
+            ClassInjector.RegisterTypeInIl2Cpp<CorpseCooling>();
+            ClassInjector.RegisterTypeInIl2Cpp<HolosunThermalOptic>();
+            ClassInjector.RegisterTypeInIl2Cpp<FusionThermalHud>();
+            ClassInjector.RegisterTypeInIl2Cpp<FusionThermalOverlay>();
+            ClassInjector.RegisterTypeInIl2Cpp<FusionThermalOverlayCamera>();
+            ClassInjector.RegisterTypeInIl2Cpp<FusionThermalZoneCamera>();
+            ClassInjector.RegisterTypeInIl2Cpp<FusionThermalController>();
+            AddComponent<ThermalUpdater>();
+
             EnablePatch(new SetMaterialPropertiesPatch());
-            EnablePatch(new OnPreCullPatch());
             EnablePatch(new PlayerOnDeadPatch());
         }
     }
 
-    private void Update()
-    {
-        ThermalDeviceProfiles.RefreshActive();
-
-        if (KeyboardConfigSection.ThermalModeKey?.Value.IsDown() == true) { FusionThermalState.CycleMode(); }
-        if (KeyboardConfigSection.ThermalZoomKey?.Value.IsDown() == true) { FusionThermalState.CycleZoom(); }
-
-        //if (KeyboardConfigSection.CopyConfigKey?.Value.IsDown() != true) { return; }
-        //logger!.LogInfo("===== HELMET CONFIG SNAPSHOT =====");
-
-       // foreach (var section in HelmetConfigs.Values)
-       // {
-      //      logger.LogInfo(section.ToCSharpSnippet());
-      //  }
-
-      //  logger.LogInfo("==================================");
-    }
-
     private static bool LoadThermalAssets()
     {
-        var bundlePath = Path.Combine(PluginFolder!, ThermalBundleName);
+        var bundlePath = Path.Combine(PluginFolder, ThermalBundleName);
 
         if (!File.Exists(bundlePath))
         {
@@ -105,7 +86,7 @@ public class Plugin : BaseUnityPlugin
     // The HUD bundle is optional. Without it the goggles work, just with no HUD.
     private static void LoadHudBundle()
     {
-        var bundlePath = Path.Combine(PluginFolder!, HudBundleName);
+        var bundlePath = Path.Combine(PluginFolder, HudBundleName);
 
         if (!File.Exists(bundlePath))
         {
@@ -135,5 +116,53 @@ public class Plugin : BaseUnityPlugin
         {
             logger!.LogError($"[WTT-CAG] Failed to enable {patch.GetType().Name}: {e}");
         }
+    }
+}
+
+internal sealed class ThermalUpdater(IntPtr pointer) : MonoBehaviour(pointer)
+{
+    private Camera? _fusionHost;
+    private FusionThermalController? _fusionController;
+
+    private void Update()
+    {
+        ThermalDeviceProfiles.RefreshActive();
+
+        if (KeyboardConfigSection.ThermalModeKey?.Value.IsDown() == true) { FusionThermalState.CycleMode(); }
+        if (KeyboardConfigSection.ThermalZoomKey?.Value.IsDown() == true) { FusionThermalState.CycleZoom(); }
+
+        UpdateFusionHost();
+    }
+
+    private void UpdateFusionHost()
+    {
+        var manager = ThermalDeviceProfiles.Active != null && ThermalAssets.FusionMaterial && CameraManager.Exist
+            ? CameraManager.Instance
+            : null;
+        var host = manager?.Camera;
+
+        if (_fusionController && host == _fusionHost) { return; }
+
+        if (_fusionController)
+        {
+            _fusionController!.enabled = false;
+            Destroy(_fusionController);
+        }
+        _fusionController = null;
+        _fusionHost = host;
+
+        if (!host || !host!.isActiveAndEnabled) { return; }
+
+        // The RenderStack camera exposes its effects through the same interface as the legacy camera.
+        var effects = manager!.EffectsController;
+        var nightVision = effects?.NightVision;
+        if (nightVision == null || !nightVision.On) { return; }
+
+        var renderStackManager = manager.TryCast<CameraManagerRs>();
+        var renderer = renderStackManager?._renderStack?.FindRenderer(host);
+        if (renderStackManager != null && !renderer?._imageEffects?._injectionPoint) { return; }
+
+        _fusionController = host.gameObject.AddComponent<FusionThermalController>();
+        _fusionController.Initialize(host, nightVision, effects!.ThermalVision, renderer);
     }
 }

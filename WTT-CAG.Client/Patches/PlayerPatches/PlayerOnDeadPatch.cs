@@ -1,7 +1,7 @@
-﻿using System.Reflection;
+using System.Reflection;
 using EFT;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using WTT_CAG.Client.Content.Thermals.Bodies;
 
 namespace WTT_CAG.Client.Patches.PlayerPatches;

@@ -1,8 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System;
 using System.Reflection;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 using WTT_CAG.Client.Content.Thermals;
 using WTT_CAG.Client.Content.Thermals.Fusion;
@@ -22,49 +22,12 @@ public class SetMaterialPropertiesPatch : ModulePatch
     private static readonly Dictionary<ThermalVision, Material> _originalMaterials = [];
     private static readonly Dictionary<ThermalVision, Func<ThermalVision, bool>> _opticValidators = [];
     private static readonly HashSet<ThermalVision> _cachedInstances = [];
-    private static readonly FieldInfo? _materialField = FindMaterialField();
-
-    private static FieldInfo? FindMaterialField()
-    {
-        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-
-        foreach (var fieldName in new[] { "_material", "material_0" })
-        {
-            var named = typeof(ThermalVision).GetField(fieldName, flags);
-
-            if (named != null && named.FieldType == typeof(Material))
-            {
-                CagLog.Info($"[WTT-CAG] ThermalVision material field: {named.Name}");
-                return named;
-            }
-        }
-
-        var candidates = new List<FieldInfo>();
-        var allFields = new List<string>();
-
-        foreach (var field in typeof(ThermalVision).GetFields(flags))
-        {
-            allFields.Add($"{field.FieldType.Name} {field.Name}");
-
-            if (field.FieldType == typeof(Material)) { candidates.Add(field); }
-        }
-
-        if (candidates.Count == 1)
-        {
-            CagLog.Info($"[WTT-CAG] ThermalVision material field: {candidates[0].Name}");
-            return candidates[0];
-        }
-
-        Plugin.logger!.LogError($"[WTT-CAG] Could not identify ThermalVision's material field ({candidates.Count} candidates). Thermal materials will not apply. Fields: {string.Join(", ", allFields)}");
-
-        return null;
-    }
 
     public static bool Register(ThermalVision instance, Material material, EThermalDeviceType type, Func<ThermalVision, bool>? isCurrentOptic = null)
     {
-        if (!instance || !material || _materialField == null)
+        if (!instance || !material)
         {
-            Plugin.logger!.LogWarning($"[WTT-CAG] Cannot register thermal material - instance: {(bool)instance} material: {(bool)material} material field: {_materialField != null}");
+            Plugin.logger!.LogWarning($"[WTT-CAG] Cannot register thermal material - instance: {(bool)instance} material: {(bool)material}");
             return false;
         }
 
@@ -74,7 +37,7 @@ public class SetMaterialPropertiesPatch : ModulePatch
             return false;
         }
 
-        if (!_originalMaterials.ContainsKey(instance) && _materialField.GetValue(instance) is Material original)
+        if (!_originalMaterials.ContainsKey(instance) && instance._material is { } original)
         {
             _originalMaterials.Add(instance, original);
         }
@@ -97,9 +60,9 @@ public class SetMaterialPropertiesPatch : ModulePatch
         _opticValidators.Remove(instance);
         _cachedInstances.Remove(instance);
 
-        if (_originalMaterials.TryGetValue(instance, out var original) && instance && _materialField != null)
+        if (_originalMaterials.TryGetValue(instance, out var original) && instance)
         {
-            _materialField.SetValue(instance, original);
+            instance._material = original;
         }
 
         _originalMaterials.Remove(instance);
@@ -138,12 +101,7 @@ public class SetMaterialPropertiesPatch : ModulePatch
             return;
         }
 
-        if (_materialField == null)
-        {
-            return;
-        }
-
-        _materialField.SetValue(__instance, device.MaterialInstance);
+        __instance._material = device.MaterialInstance;
 
         switch (device.DeviceType)
         {

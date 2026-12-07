@@ -1,155 +1,67 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <BepInExPluginGuid>com.wtt.cag.wikilinks</BepInExPluginGuid>
+    <PluginName>WTT-CAG.Wikilinks</PluginName>
+    <BepInExPluginName>$(PluginName)</BepInExPluginName>
+    <Version>1.2.0</Version>
+    <Authors>ProbablyEukyre</Authors>
+    <RootNamespace>WTT_CAG.Client.WikiLinksCompat</RootNamespace>
+    <PackageId>$(PluginName)</PackageId>
+    <AssemblyName>$(PluginName)</AssemblyName>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Configurations>Debug;Release;Publish</Configurations>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <SptRoot Condition="'$(SptRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../..'))</SptRoot>
+    <SptBepInExVersion>6.0.0-be.69</SptBepInExVersion>
+    <StagedPluginDir>$(MSBuildProjectDirectory)/../Build/BepInEx/plugins/$(PluginName)</StagedPluginDir>
+  </PropertyGroup>
 
-    <PropertyGroup>
-        <PluginGuid>com.wtt.cag.wikilinks</PluginGuid>
-        <PluginName>WTT-CAG.Wikilinks</PluginName>
-        <Version>1.2.0</Version>
-        <Authors>ProbablyEukyre</Authors>
-        <RootNamespace>WTT_CAG.Client.WikiLinksCompat</RootNamespace>
-        <PackageId>$(PluginName)</PackageId>
-        <AssemblyName>$(PluginName)</AssemblyName>
-        <AssemblyVersion>$(Version)</AssemblyVersion>
-        <FileVersion>$(Version)</FileVersion>
-        <PackageLicenseExpression>MIT</PackageLicenseExpression>
-        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-        <LangVersion>latest</LangVersion>
-        <Configurations>Debug;Release;Publish</Configurations>
-        <Platforms>AnyCPU</Platforms>
-        <TargetFramework>netstandard2.1</TargetFramework>
-        <Nullable>enable</Nullable>
-    </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <VersionSuffix>dev</VersionSuffix>
+  </PropertyGroup>
 
-    <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
-        <VersionSuffix>dev</VersionSuffix>
-    </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BepInEx.PluginInfoProps" Version="2.1.0" PrivateAssets="all" />
+    <Reference Include="Tyfon.WikiLinks" Condition="Exists('$(WikiLinksAssemblyPath)')">
+      <HintPath>$(WikiLinksAssemblyPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
 
-    <Target Name="GeneratePluginConstants" BeforeTargets="CoreCompile">
-        <ItemGroup>
-            <WttPluginSource Include="namespace WTT_CAG.Client%3B%0D" />
-            <WttPluginSource Include="internal static class PluginConstants" />
-            <WttPluginSource Include="{" />
-            <WttPluginSource Include="%09public const string Guid = &quot;$(PluginGuid)&quot;%3B" />
-            <WttPluginSource Include="%09public const string Name = &quot;$(PluginName)&quot;%3B" />
-            <WttPluginSource Include="%09public const string Version = &quot;$(Version)&quot;%3B" />
-            <WttPluginSource Include="}" />
-        </ItemGroup>
+  <ItemGroup Condition="'$(UseInstalledClientReferences)' != 'true'">
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="$(SptBepInExVersion)" IncludeAssets="compile" PrivateAssets="all" />
+  </ItemGroup>
 
-        <WriteLinesToFile File="$(IntermediateOutputPath)PluginConstants.g.cs" Lines="@(WttPluginSource)" Overwrite="true" />
+  <ItemGroup Condition="'$(UseInstalledClientReferences)' == 'true'">
+    <SptInstalledReference Include="$(SptRoot)/BepInEx/core/BepInEx.Core.dll;$(SptRoot)/BepInEx/core/BepInEx.Unity.IL2CPP.dll" />
+    <Reference Include="@(SptInstalledReference)">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
 
-        <ItemGroup>
-            <Compile Remove="$(IntermediateOutputPath)PluginConstants.g.cs" />
-            <Compile Include="$(IntermediateOutputPath)PluginConstants.g.cs" />
-        </ItemGroup>
-    </Target>
-    
-    <ItemGroup>
-        <Reference Include="Tyfon.WikiLinks.dll">
-            <HintPath>..\..\..\BepInEx\plugins\Tyfon.WikiLinks.dll</HintPath>
-        </Reference>
-    </ItemGroup>
+  <Target Name="CheckWikiLinksReference" BeforeTargets="ResolveAssemblyReferences">
+    <Error
+      Condition="!Exists('$(WikiLinksAssemblyPath)')"
+      Text="Set WikiLinksAssemblyPath to the Tyfon.WikiLinks.dll built for SPT 5.0 IL2CPP."
+    />
+    <Error
+      Condition="'$(UseInstalledClientReferences)' == 'true' And (!Exists('$(SptRoot)/BepInEx/core/BepInEx.Core.dll') Or !Exists('$(SptRoot)/BepInEx/core/BepInEx.Unity.IL2CPP.dll'))"
+      Text="Set SptRoot to an SPT 5.0 installation containing BepInEx IL2CPP."
+    />
+  </Target>
 
-    <ItemGroup>
-        <Reference Include="0Harmony">
-            <HintPath>..\..\..\BepInEx\core\0Harmony.dll</HintPath>
-        </Reference>
-        <Reference Include="Assembly-CSharp">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll</HintPath>
-        </Reference>
-        <Reference Include="BepInEx">
-            <HintPath>..\..\..\BepInEx\core\BepInEx.dll</HintPath>
-        </Reference>
-        <Reference Include="bsg.console.core">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\bsg.console.core.dll</HintPath>
-        </Reference>
-        <Reference Include="Comfort">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\Comfort.dll</HintPath>
-        </Reference>
-        <Reference Include="DissonanceVoip">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\DissonanceVoip.dll</HintPath>
-        </Reference>
-
-        <Reference Include="ItemComponent.Types">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\ItemComponent.Types.dll</HintPath>
-        </Reference>
-        <Reference Include="ItemTemplate.Types">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\ItemTemplate.Types.dll</HintPath>
-        </Reference>
-        <Reference Include="Newtonsoft.Json">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\Newtonsoft.Json.dll</HintPath>
-        </Reference>
-        <Reference Include="Sirenix.Serialization">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\Sirenix.Serialization.dll</HintPath>
-        </Reference>
-        <Reference Include="spt-common">
-            <HintPath>..\..\..\BepInEx\plugins\spt\spt-common.dll</HintPath>
-        </Reference>
-        <Reference Include="spt-custom">
-            <HintPath>..\..\..\BepInEx\plugins\spt\spt-custom.dll</HintPath>
-        </Reference>
-        <Reference Include="spt-custom">
-            <HintPath>..\..\..\BepInEx\plugins\spt\spt-custom.dll</HintPath>
-        </Reference>
-        <Reference Include="spt-reflection">
-            <HintPath>..\..\..\BepInEx\plugins\spt\spt-reflection.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine.AnimationModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.AnimationModule.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine.AssetBundleModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.AssetBundleModule.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine.AudioModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.AudioModule.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine.CoreModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine.ImageConversionModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.ImageConversionModule.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine.IMGUIModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.IMGUIModule.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine.InputLegacyModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.InputLegacyModule.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine.PhysicsModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.PhysicsModule.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine.UI">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.UI.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine.UnityWebRequestAudioModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.UnityWebRequestAudioModule.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine.UnityWebRequestModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.UnityWebRequestModule.dll</HintPath>
-        </Reference>
-        <Reference Include="UnityEngine.UnityWebRequestWWWModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.UnityWebRequestWWWModule.dll</HintPath>
-        </Reference>
-    </ItemGroup>
-
-    <Target Name="PostBuild" AfterTargets="PostBuildEvent">
-        <PropertyGroup>
-            <PluginsOutDir>..\..\..\BepInEx\plugins\$(TargetName)</PluginsOutDir>
-            <BuildPluginsOutDir>..\Build\BepInEx\plugins\$(TargetName)</BuildPluginsOutDir>
-        </PropertyGroup>
-
-        <MakeDir Directories="$(PluginsOutDir);$(BuildPluginsOutDir)" />
-
-        <Copy SourceFiles="$(TargetDir)$(TargetName).dll" DestinationFolder="$(PluginsOutDir)" SkipUnchangedFiles="true" />
-        <Message Importance="High" Text="[PostBuild] Copied $(TargetName).dll to $(PluginsOutDir)" />
-
-        <Copy SourceFiles="$(TargetDir)$(TargetName).dll" DestinationFolder="$(BuildPluginsOutDir)" SkipUnchangedFiles="true" />
-        <Message Importance="High" Text="[PostBuild] Copied $(TargetName).dll to $(BuildPluginsOutDir)" />
-
-        <Message Importance="High" Text="[PostBuild] BepInEx build output: $(PluginsOutDir) and $(BuildPluginsOutDir)" />
-
-        <Exec Command="call &quot;$(ProjectDir)nuget-publish-project.bat&quot; $(PackageId) $(Version)" Condition="'$(Configuration)' == 'Publish'" />
-    </Target>
-
+  <Target Name="StageWikiLinksCompat" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(StagedPluginDir)" SkipUnchangedFiles="true" />
+    <Copy
+      Condition="'$(DeployToSpt)' == 'true'"
+      SourceFiles="$(TargetPath)"
+      DestinationFolder="$(SptRoot)/BepInEx/plugins/$(PluginName)"
+      SkipUnchangedFiles="true"
+    />
+    <Exec
+      Condition="'$(Configuration)' == 'Publish' And Exists('$(ProjectDir)nuget-publish-project.bat')"
+      Command="&quot;$(ProjectDir)nuget-publish-project.bat&quot; $(PackageId) $(Version)"
+    />
+  </Target>
 </Project>

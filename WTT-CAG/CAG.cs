@@ -8,7 +8,11 @@ using WTTServerCommonLib.Models;
 namespace WTTClothingAndGear;
 
 [Injectable(TypePriority = OnLoadOrder.Preload + 3), UsedImplicitly]
-public class WTTClothingAndGear(WTTServerCommonLib.WTTServerCommonLib wttCommon, CagQuestHelper cagQuestHelper ) : IOnLoad
+public class WTTClothingAndGear(
+    WTTServerCommonLib.WTTServerCommonLib wttCommon,
+    CagQuestHelper cagQuestHelper,
+    CagAttachedItemStacks attachedItemStacks
+) : IOnLoad
 {
     public async Task OnLoadAsync(CancellationToken cancellationToken)
     {
@@ -21,6 +25,7 @@ public class WTTClothingAndGear(WTTServerCommonLib.WTTServerCommonLib wttCommon,
         await wttCommon.CustomBotLoadoutService.CreateCustomBotLoadouts(assembly);
         await wttCommon.CustomClothingService.CreateCustomClothing(assembly); 
         await wttCommon.CustomAssortSchemeService.CreateCustomAssortSchemes(assembly);
+        attachedItemStacks.FixOffersAndPresets();
         
         wttCommon.CustomRigLayoutService.CreateRigLayouts(assembly); 
         wttCommon.CustomSlotImageService.CreateSlotImages(assembly);

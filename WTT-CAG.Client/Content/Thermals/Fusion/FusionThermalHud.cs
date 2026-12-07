@@ -13,7 +13,7 @@ using WTT_CAG.Client.Core;
 namespace WTT_CAG.Client.Content.Thermals.Fusion;
 
 // Instantiates the HUD prefab and renders it into a screen-sized texture used as the device overlay.
-public class FusionThermalHud : MonoBehaviour
+public class FusionThermalHud(IntPtr pointer) : MonoBehaviour(pointer)
 {
     private const string CameraObjectName = "WTT_CAG_FusionThermalHudCamera";
 
@@ -31,7 +31,7 @@ public class FusionThermalHud : MonoBehaviour
 
     private const string BlankClock = "--:--:--";
 
-    private static readonly List<Mod> WeaponParts = [];
+    private static readonly Il2CppSystem.Collections.Generic.List<Mod> WeaponParts = new();
 
     public ThermalDeviceProfile? Profile { get; private set; }
 
@@ -351,7 +351,8 @@ public class FusionThermalHud : MonoBehaviour
     // The RTA link pairs the goggle with a thermal sight on the weapon in the player's hands.
     private static bool IsCarryingRtaSight()
     {
-        if (Singleton<GameWorld>.Instance?.MainPlayer?.HandsController?.Item is not Weapon weapon) { return false; }
+        var weapon = Singleton<GameWorld>.Instance?.MainPlayer?.HandsController?.Item?.TryCast<Weapon>();
+        if (weapon == null) { return false; }
 
         // The same call the game's WeaponPrefab uses to list a weapon and all its attachments.
         WeaponParts.Clear();

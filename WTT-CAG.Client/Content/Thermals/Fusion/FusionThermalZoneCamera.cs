@@ -1,17 +1,22 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Reflection;
+using EFT.CameraControl;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using UnityEngine.Rendering;
 using WTT_CAG.Client.Config;
 using WTT_CAG.Client.Core.Thermal;
 using WTT_CAG.Client.Core;
 using WTT_CAG.Client.Patches.ThermalVisionPatches;
+using RenderStackThermal = RenderStackStructure.ThermalVisionStructure.ThermalVision;
+using RenderStackThermalProfile = RenderStackStructure.ThermalVisionStructure.ThermalVisionProfile;
+using ThermalVisionComponent = EFT.InventoryLogic.ThermalVisionComponent;
 
 namespace WTT_CAG.Client.Content.Thermals.Fusion;
 
 // Second camera rendering the scene as thermal into a texture that FusionNVG composites into the zones.
-public class FusionThermalZoneCamera : MonoBehaviour
+public class FusionThermalZoneCamera(IntPtr pointer) : MonoBehaviour(pointer)
 {
     private const string ThermalRtGlobalName = "_ThermalZoneRT";
 
@@ -65,6 +70,7 @@ public class FusionThermalZoneCamera : MonoBehaviour
     private Material? _agcMaterial;
     private RenderTexture? _agcRt;
     private CommandBuffer? _agcBuffer;
+    private bool _agcBufferAttached;
     private float[]? _agcScratch;
     private float _agcLow;
     private float _agcHigh = 1f;
@@ -122,7 +128,7 @@ public class FusionThermalZoneCamera : MonoBehaviour
         }
     }
 
-    public static FusionThermalZoneCamera? Create(Camera hostCamera)
+    public static FusionThermalZoneCamera? Create(Camera hostCamera, IThermalVision? thermalVision)
     {
         if (!hostCamera)
         {
@@ -130,11 +136,23 @@ public class FusionThermalZoneCamera : MonoBehaviour
             return null;
         }
 
-        var hostThermal = hostCamera.GetComponent<ThermalVision>();
+        var hostThermal = thermalVision?.TryCast<ThermalVision>();
+        var renderStackController = thermalVision?.TryCast<ThermalVisionController>();
+        var renderStackProfile = renderStackController?._thermalVision?.TryCast<RenderStackThermal>()?.Profile;
 
-        if (!hostThermal)
+        if (!hostThermal && (!renderStackProfile || renderStackController?._settings == null))
         {
-            Plugin.logger!.LogError($"[WTT-CAG] {hostCamera.name} has no ThermalVision to copy settings from. Unable to build thermal camera.");
+            hostThermal = hostCamera.GetComponent<ThermalVision>();
+            if (!hostThermal)
+            {
+                var stockOptic = Resources.Load<GameObject>("baseopticcamera");
+                hostThermal = stockOptic ? stockOptic.GetComponentInChildren<ThermalVision>(true) : null;
+            }
+        }
+
+        if (!hostThermal && (!renderStackProfile || renderStackController?._settings == null))
+        {
+            Plugin.logger!.LogError($"[WTT-CAG] {hostCamera.name} has no initialized thermal effect profile. Unable to build thermal camera.");
             return null;
         }
 
@@ -147,17 +165,24 @@ public class FusionThermalZoneCamera : MonoBehaviour
         var self = go.AddComponent<FusionThermalZoneCamera>();
         self._hostCamera = hostCamera;
         self._hostThermal = hostThermal;
-        self.Build();
-
-        return self;
+        try
+        {
+            self.Build(renderStackController, renderStackProfile);
+            return self;
+        }
+        catch
+        {
+            Destroy(go);
+            throw;
+        }
     }
 
-    private void Build()
+    private void Build(ThermalVisionController? renderStackController, RenderStackThermalProfile? renderStackProfile)
     {
         _thermalCamera = gameObject.AddComponent<Camera>();
         _thermalCamera.CopyFrom(_hostCamera);
+        _thermalCamera.enabled = false;
 
-        _thermalCamera.RemoveAllCommandBuffers();
         _thermalCamera.depth = _hostCamera!.depth + DepthOffset;
         _thermalCamera.clearFlags = CameraClearFlags.SolidColor;
         _thermalCamera.backgroundColor = Color.black;
@@ -165,7 +190,11 @@ public class FusionThermalZoneCamera : MonoBehaviour
         _thermalCamera.allowHDR = false;
         _thermalCamera.allowMSAA = false;
 
-        _thermalCamera.allowDynamicResolution = false;
+        if (renderStackController != null)
+        {
+            // The auxiliary camera uses the built-in thermal effect and its G-buffer input.
+            _thermalCamera.renderingPath = RenderingPath.DeferredShading;
+        }
 
         // SSAAImpl shrinks the FPS camera's rect while upscaling, and CopyFrom copies it.
         ResetViewport();
@@ -193,25 +222,29 @@ public class FusionThermalZoneCamera : MonoBehaviour
 
         _thermalVision = gameObject.AddComponent<ThermalVision>();
 
-        _thermalVision.BlackFlashGoingToOn = _hostThermal!.BlackFlashGoingToOn;
-        _thermalVision.BlackFlashGoingToOff = _hostThermal.BlackFlashGoingToOff;
-
-        CloneUtility("ThermalVisionUtilities");
-        CloneUtility("StuckFpsUtilities");
-        CloneUtility("MotionBlurUtilities");
-        CloneUtility("GlitchUtilities");
-        CloneUtility("PixelationUtilities");
+        if (_hostThermal)
+        {
+            _thermalVision.BlackFlashGoingToOn = _hostThermal!.BlackFlashGoingToOn;
+            _thermalVision.BlackFlashGoingToOff = _hostThermal.BlackFlashGoingToOff;
+            CloneUtility("ThermalVisionUtilities");
+            CloneUtility("StuckFpsUtilities");
+            CloneUtility("MotionBlurUtilities");
+            CloneUtility("GlitchUtilities");
+            CloneUtility("PixelationUtilities");
+        }
+        else
+        {
+            CopyRenderStackUtilities(renderStackController!._settings, renderStackProfile!);
+        }
 
         // No mask here; the host masks the final image. Never call StartSwitch on this instance.
         _thermalVision.TextureMask = null;
 
-        _thermalVision.SwitchComponentsOn = [];
-        _thermalVision.SwitchComponentsOff = [];
+        _thermalVision.SwitchComponentsOn = new Il2CppReferenceArray<MonoBehaviour>(0);
+        _thermalVision.SwitchComponentsOff = new Il2CppReferenceArray<MonoBehaviour>(0);
 
         ApplySensorEffects();
         LogUtilityValues();
-
-        Instance = this;
 
         gameObject.SetActive(true);
 
@@ -219,8 +252,79 @@ public class FusionThermalZoneCamera : MonoBehaviour
         BuildAutoGain();
 
         _thermalVision.On = true;
+        Instance = this;
+        Shader.SetGlobalTexture(ThermalRtID, _thermalRt);
 
         CagLog.Info($"[WTT-CAG] Built zone on {_hostCamera.name} | dimensions: {_rtWidth}x{_rtHeight} | fov: {_thermalCamera.fieldOfView} | depth: {_thermalCamera.depth} (host: {_hostCamera.depth})");
+    }
+
+    private void CopyRenderStackUtilities(ThermalVisionController.Settings settings, RenderStackThermalProfile profile)
+    {
+        var thermal = _thermalVision!;
+        var source = profile.ThermalVisionUtilities;
+        var palettes = new Il2CppSystem.Collections.Generic.List<RampTexPalletteConnector>();
+        foreach (var connector in source.RampTexPalletteConnectors)
+        {
+            palettes.Add(new RampTexPalletteConnector
+            {
+                SelectablePalette = (ThermalVisionComponent.SelectablePalette)connector.SelectablePalette,
+                Texture = connector.Texture,
+            });
+        }
+
+        thermal.BlackFlashGoingToOn = settings.BlackFlashGoingToOn;
+        thermal.BlackFlashGoingToOff = settings.BlackFlashGoingToOff;
+        thermal.ThermalVisionUtilities = new ThermalVisionUtilities
+        {
+            CurrentRampPalette = ThermalVisionComponent.SelectablePalette.WhiteHot,
+            RampTexPalletteConnectors = palettes,
+            ValuesCoefs = new ValuesCoefs { MainTexColorCoef = 1f },
+            NoiseParameters = new Noise { NoiseTex = source.NoiseParameters.NoiseTex },
+            MaskDescription = new MaskDescription { MaskSize = 1f },
+        };
+        var fps = profile.StuckFpsUtilities;
+        thermal.StuckFpsUtilities = new StuckFPSUtilities
+        {
+            MinFramerate = fps.MinFramerate,
+            MaxFramerate = fps.MaxFramerate,
+        };
+        var motion = profile.MotionBlurUtilities;
+        thermal.MotionBlurUtilities = new MotionBlurUtilities
+        {
+            Shader = motion.Shader,
+            BlurAmount = motion.BlurAmount,
+        };
+        var glitch = profile.GlitchUtilities;
+        thermal.GlitchUtilities = new GlitchUtilities
+        {
+            Shader = glitch.Shader,
+            DisplacementMap = glitch.DisplacementMap,
+            DigitalMistakeIntensity = glitch.DigitalMistakeIntensity,
+            DigitalMistakeFrequency = glitch.DigitalMistakeFrequency,
+            VerticalFlipIntensity = glitch.VerticalFlipIntensity,
+            VerticalFlipFrequency = glitch.VerticalFlipFrequency,
+            ColorSwitchIntensity = glitch.ColorSwitchIntensity,
+            ColorSwitchFrequency = glitch.ColorSwitchFrequency,
+            VerticalJumpCoef = glitch.VerticalJumpCoef,
+            VerticalJumpFrequency = glitch.VerticalJumpFrequency,
+            VerticalJumpTimeScale = glitch.VerticalJumpTimeScale,
+            ScanLineJitterCoef = glitch.ScanLineJitterCoef,
+            ScanLineJitterFrequency = glitch.ScanLineJitterFrequency,
+            HorizontalShake = glitch.HorizontalShake,
+            HorizontalShakeFrequency = glitch.HorizontalShakeFrequency,
+            ColorDriftCoef = glitch.ColorDriftCoef,
+            ColorDriftFrequency = glitch.ColorDriftFrequency,
+            MaxColorDrift = glitch.MaxColorDrift,
+        };
+        var pixelation = profile.PixelationUtilities;
+        thermal.PixelationUtilities = new PixelationUtilities
+        {
+            Mode = (PixelationController.PixelationMode)pixelation.Mode,
+            PixelationShader = pixelation.PixelationShader,
+            BlockCount = 228f,
+            Alpha = pixelation.Alpha,
+            PixelationMask = pixelation.PixelationMask,
+        };
     }
 
     private void RegisterTraceMaterial()
@@ -248,33 +352,39 @@ public class FusionThermalZoneCamera : MonoBehaviour
             return;
         }
 
-        if (!SystemInfo.supportsAsyncGPUReadback)
+        try
         {
-            Plugin.logger!.LogWarning("[WTT-CAG] This GPU can't read textures back asynchronously. Auto Gain is off.");
-            return;
+            var height = Mathf.Max(8, Mathf.RoundToInt(AgcWidth / Mathf.Max(0.1f, _hostCamera!.aspect)));
+
+            _agcMaterial = new Material(source) { name = $"{source.name}_{name}_AutoGain" };
+            _agcRt = new RenderTexture(AgcWidth, height, 0, RenderTextureFormat.RFloat)
+            {
+                name = "CAG_ThermalAutoGainRT",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                useMipMap = false,
+                autoGenerateMips = false
+            };
+            if (!_agcRt.Create())
+            {
+                throw new InvalidOperationException("Could not create the auto gain render texture.");
+            }
+
+            _agcBuffer = new CommandBuffer { name = "CAG thermal auto gain" };
+            _agcBuffer.Blit(BuiltinRenderTextureType.CameraTarget, _agcRt, _agcMaterial, AgcSamplePass);
+            _agcBuffer.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
+            _agcBuffer.RequestAsyncReadback(_agcRt, OnAutoGainReadback);
+
+            _thermalCamera!.AddCommandBuffer(AgcCameraEvent, _agcBuffer);
+            _agcBufferAttached = true;
+
+            CagLog.Info($"[WTT-CAG] Auto gain sampling at {AgcWidth}x{height}.");
         }
-
-        var height = Mathf.Max(8, Mathf.RoundToInt(AgcWidth / Mathf.Max(0.1f, _hostCamera!.aspect)));
-
-        _agcMaterial = new Material(source) { name = $"{source.name}_{name}_AutoGain" };
-        _agcRt = new RenderTexture(AgcWidth, height, 0, RenderTextureFormat.RFloat)
+        catch (Exception e)
         {
-            name = "CAG_ThermalAutoGainRT",
-            filterMode = FilterMode.Bilinear,
-            wrapMode = TextureWrapMode.Clamp,
-            useMipMap = false,
-            autoGenerateMips = false
-        };
-        _agcRt.Create();
-
-        _agcBuffer = new CommandBuffer { name = "CAG thermal auto gain" };
-        _agcBuffer.Blit(BuiltinRenderTextureType.CameraTarget, _agcRt, _agcMaterial, AgcSamplePass);
-        _agcBuffer.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
-        _agcBuffer.RequestAsyncReadback(_agcRt, OnAutoGainReadback);
-
-        _thermalCamera!.AddCommandBuffer(AgcCameraEvent, _agcBuffer);
-
-        CagLog.Info($"[WTT-CAG] Auto gain sampling at {AgcWidth}x{height}.");
+            Plugin.logger!.LogWarning($"[WTT-CAG] Auto gain setup failed. The thermal zone will keep rendering without auto gain. {e.Message}");
+            ReleaseAutoGain();
+        }
     }
 
     private void OnAutoGainReadback(AsyncGPUReadbackRequest request)
@@ -291,7 +401,10 @@ public class FusionThermalZoneCamera : MonoBehaviour
 
         if (_agcScratch == null || _agcScratch.Length != count) { _agcScratch = new float[count]; }
 
-        data.CopyTo(_agcScratch);
+        for (var i = 0; i < count; i++)
+        {
+            _agcScratch[i] = data[i];
+        }
         Array.Sort(_agcScratch);
 
         var low = _agcScratch[(int)((count - 1) * AgcLowPercentile)];
@@ -340,8 +453,12 @@ public class FusionThermalZoneCamera : MonoBehaviour
     {
         if (_agcBuffer != null)
         {
-            if (_thermalCamera) { _thermalCamera!.RemoveCommandBuffer(AgcCameraEvent, _agcBuffer); }
+            if (_agcBufferAttached && _thermalCamera)
+            {
+                _thermalCamera!.RemoveCommandBuffer(AgcCameraEvent, _agcBuffer);
+            }
 
+            _agcBufferAttached = false;
             _agcBuffer.Release();
             _agcBuffer = null;
         }
@@ -383,7 +500,7 @@ public class FusionThermalZoneCamera : MonoBehaviour
 
         foreach (var fieldName in new[] { "StuckFpsUtilities", "MotionBlurUtilities", "GlitchUtilities", "PixelationUtilities" })
         {
-            var utilities = typeof(ThermalVision).GetField(fieldName, flags)?.GetValue(_thermalVision);
+            var utilities = typeof(ThermalVision).GetProperty(fieldName, flags)?.GetValue(_thermalVision);
 
             if (utilities == null)
             {
@@ -393,11 +510,13 @@ public class FusionThermalZoneCamera : MonoBehaviour
 
             var values = new List<string>();
 
-            foreach (var field in utilities.GetType().GetFields(flags))
+            foreach (var property in utilities.GetType().GetProperties(flags))
             {
-                var value = field.GetValue(utilities);
-
-                if (value is int or float or bool or Enum) { values.Add($"{field.Name}={value}"); }
+                if (property.PropertyType.IsEnum || property.PropertyType == typeof(float)
+                    || property.PropertyType == typeof(int) || property.PropertyType == typeof(bool))
+                {
+                    values.Add($"{property.Name}={property.GetValue(utilities)}");
+                }
             }
 
             CagLog.Info($"[WTT-CAG] {fieldName}: {string.Join(", ", values)}");
@@ -408,13 +527,13 @@ public class FusionThermalZoneCamera : MonoBehaviour
     {
         try
         {
-            var field = typeof(ThermalVision).GetField(fieldName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            if (field == null)
+            var property = typeof(ThermalVision).GetProperty(fieldName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            if (property == null)
             {
                 return;
             }
 
-            var source = field.GetValue(_hostThermal);
+            var source = property.GetValue(_hostThermal);
             if (source == null)
             {
                 return;
@@ -422,7 +541,7 @@ public class FusionThermalZoneCamera : MonoBehaviour
 
             var copy = source is UnityEngine.Object unityObject ? Instantiate(unityObject) : source;
 
-            field.SetValue(_thermalVision, copy);
+            property.SetValue(_thermalVision, copy);
         }
         catch (Exception e)
         {
@@ -558,7 +677,10 @@ public class FusionThermalZoneCamera : MonoBehaviour
 
         _thermalCamera!.targetTexture = _thermalRt;
 
-        Shader.SetGlobalTexture(ThermalRtID, _thermalRt);
+        if (Instance == this)
+        {
+            Shader.SetGlobalTexture(ThermalRtID, _thermalRt);
+        }
     }
 
     private void ReleaseRenderTexture()
@@ -580,7 +702,7 @@ public class FusionThermalZoneCamera : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!_hostCamera || !_thermalCamera)
+        if (Instance != this || !_hostCamera || !_thermalCamera)
         {
             return;
         }
@@ -677,7 +799,10 @@ public class FusionThermalZoneCamera : MonoBehaviour
         _thermalCamera!.enabled = false;
 
         // Disabling between ThermalVision's OnPreCull and OnPostRender would leave the whole game rendering as heat.
-        Shader.SetGlobalFloat(ThermalVisionOnID, 0f);
+        if (Instance == this)
+        {
+            Shader.SetGlobalFloat(ThermalVisionOnID, 0f);
+        }
         CagLog.Info("[WTT-CAG] Thermal zone camera disabled.");
     }
 
@@ -724,13 +849,12 @@ public class FusionThermalZoneCamera : MonoBehaviour
         if (Instance == this)
         {
             Instance = null;
+            Shader.SetGlobalTexture(ThermalRtID, Texture2D.blackTexture);
+            Shader.SetGlobalFloat(ThermalVisionOnID, 0f);
         }
 
         ReleaseAutoGain();
         ReleaseRenderTexture();
-        Shader.SetGlobalTexture(ThermalRtID, Texture2D.blackTexture);
-
-        Shader.SetGlobalFloat(ThermalVisionOnID, 0f);
 
         CagLog.Info($"[WTT-CAG] Destroyed {name}");
     }

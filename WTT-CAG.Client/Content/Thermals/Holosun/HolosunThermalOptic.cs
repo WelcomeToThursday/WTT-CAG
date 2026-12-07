@@ -1,4 +1,5 @@
-﻿using Comfort.Common;
+﻿using System;
+using Comfort.Common;
 using EFT;
 using UnityEngine;
 using WTT_CAG.Client.Core.Thermal;
@@ -8,7 +9,7 @@ using WTT_CAG.Client.Patches.ThermalVisionPatches;
 namespace WTT_CAG.Client.Content.Thermals.Holosun;
 
 // Lives on the pooled optic camera while the Holosun is the aimed sight.
-public class HolosunThermalOptic : MonoBehaviour
+public class HolosunThermalOptic(IntPtr pointer) : MonoBehaviour(pointer)
 {
     public const string TemplateId = "b0b2840b9daf26136be3884c";
 

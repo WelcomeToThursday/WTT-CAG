@@ -1,5 +1,6 @@
 ﻿using System;
 using BSG.CameraEffects;
+using RenderStackStructure.Core;
 using UnityEngine;
 using WTT_CAG.Client.Config;
 using WTT_CAG.Client.Core.Thermal;
@@ -8,11 +9,14 @@ using WTT_CAG.Client.Core;
 namespace WTT_CAG.Client.Content.Thermals.Fusion;
 
 // Added to the FPS camera while a fusion goggle is worn; owns the zone camera, HUD and composite paths.
-public class FusionThermalController : MonoBehaviour
+public class FusionThermalController(IntPtr pointer) : MonoBehaviour(pointer)
 {
     private const int PostUpscaleCompositeMode = 2;
 
-    private NightVision? _nightVision;
+    private INightVision? _nightVision;
+    private NightVision? _legacyNightVision;
+    private NightVisionController? _renderStackNightVision;
+    private bool _usesRenderStack;
     private FusionThermalZoneCamera? _zoneCamera;
     private FusionThermalOverlayCamera? _overlayCamera;
     private FusionThermalHud? _hud;
@@ -20,7 +24,7 @@ public class FusionThermalController : MonoBehaviour
     private bool _hudFailed;
     private Camera? _hostCamera;
 
-    public FusionThermalOverlay? Overlay { get; private set; }
+    private FusionThermalOverlay? _overlay;
 
     // The overlay camera is only used while the game upscales. With DLSS/FSR off, SSAAImpl draws the
     // final frame with a fixed-orientation mesh, and any extra camera rendering to the screen after it
@@ -39,6 +43,8 @@ public class FusionThermalController : MonoBehaviour
 
     private void UpdateCompositePath()
     {
+        if (_usesRenderStack) { return; }
+
         var upscaling = GameIsUpscaling(out var renderWidth);
 
         PostUpscaleActive = ThermalConfigSection.CompositeMode.Value == PostUpscaleCompositeMode && upscaling;
@@ -59,35 +65,32 @@ public class FusionThermalController : MonoBehaviour
         {
             var profile = ThermalDeviceProfiles.Active;
 
-            return profile != null && profile.ZoneEnabled.Value && FusionThermalState.ThermalOn && _nightVision && _nightVision!.On;
+            return profile != null && profile.ZoneEnabled.Value && FusionThermalState.ThermalOn && _nightVision?.On == true;
         }
     }
 
-    private void Awake()
+    internal void Initialize(Camera hostCamera, INightVision nightVision, IThermalVision? thermalVision, CameraRenderer? renderer)
     {
-        _nightVision = GetComponent<NightVision>();
+        _hostCamera = hostCamera;
+        _nightVision = nightVision;
+        _legacyNightVision = nightVision.TryCast<NightVision>();
+        _renderStackNightVision = nightVision.TryCast<NightVisionController>();
+        _usesRenderStack = renderer != null;
+        PostUpscaleActive = false;
 
-        Overlay = gameObject.AddComponent<FusionThermalOverlay>();
-        Overlay.HostNVG = _nightVision;
+        _overlay = gameObject.AddComponent<FusionThermalOverlay>();
+        _overlay.Initialize(_legacyNightVision, renderer);
 
         if (ThermalAssets.FusionMaterial)
         {
-            Overlay.OverlayMaterial = new Material(ThermalAssets.FusionMaterial) { name = $"{ThermalAssets.FusionMaterial!.name}_{name}_Instance" };
+            _overlay.OverlayMaterial = new Material(ThermalAssets.FusionMaterial) { name = $"{ThermalAssets.FusionMaterial!.name}_{name}_Instance" };
         }
         else
         {
             Plugin.logger!.LogWarning("[WTT-CAG] No fusion material - the goggles will look stock.");
         }
 
-        var hostCamera = GetComponent<Camera>();
-        _hostCamera = hostCamera;
-
-        if (!hostCamera)
-        {
-            Plugin.logger!.LogWarning($"[WTT-CAG] {name} has no Camera - cannot build the thermal zone.");
-            return;
-        }
-
+        CagLog.Info($"[WTT-CAG] Fusion thermal attached to {hostCamera.name} ({(renderer != null ? "RenderStack" : "legacy camera")}).");
         try
         {
             if (ThermalConfigSection.Diag(ThermalConfigSection.DiagSkipThermalCamera))
@@ -96,7 +99,7 @@ public class FusionThermalController : MonoBehaviour
                 throw new SkippedForDiagnosticsException();
             }
 
-            _zoneCamera = FusionThermalZoneCamera.Create(hostCamera);
+            _zoneCamera = FusionThermalZoneCamera.Create(hostCamera, thermalVision);
 
             if (_zoneCamera) { _zoneCamera!.SetActive(ZoneWanted); }
         }
@@ -110,7 +113,7 @@ public class FusionThermalController : MonoBehaviour
             _zoneCamera = null;
         }
 
-        if (!Overlay.OverlayMaterial) { return; }
+        if (!_overlay.OverlayMaterial || renderer != null) { return; }
 
         if (ThermalConfigSection.Diag(ThermalConfigSection.DiagSkipOverlayCamera))
         {
@@ -120,7 +123,7 @@ public class FusionThermalController : MonoBehaviour
 
         try
         {
-            _overlayCamera = FusionThermalOverlayCamera.Create(hostCamera, Overlay.OverlayMaterial!);
+            _overlayCamera = FusionThermalOverlayCamera.Create(hostCamera, _overlay.OverlayMaterial!);
 
             UpdateCompositePath();
 
@@ -151,7 +154,7 @@ public class FusionThermalController : MonoBehaviour
 
         UpdateCompositePath();
 
-        var tubeOn = _nightVision && _nightVision!.On;
+        var tubeOn = _nightVision?.On == true;
 
         var activeProfile = ThermalDeviceProfiles.Active;
 
@@ -163,6 +166,20 @@ public class FusionThermalController : MonoBehaviour
 
         _overlayCamera!.Active = tubeOn;
         _overlayCamera.SetCameraEnabled(PostUpscaleActive);
+    }
+
+    private void LateUpdate()
+    {
+        if (!_overlay || !_overlay!.OverlayMaterial || !_hostCamera) { return; }
+
+        var profile = ThermalDeviceProfiles.Active;
+        var tubeOn = _nightVision?.On == true;
+        if (tubeOn && profile != null)
+        {
+            ThermalMaterialProperties.ApplyComposite(_overlay.OverlayMaterial!, profile, _hostCamera!, _legacyNightVision, _renderStackNightVision);
+        }
+
+        _overlay.RebuildCommandBuffer(tubeOn);
     }
 
     private void UpdateHud(bool tubeOn)
@@ -225,15 +242,23 @@ public class FusionThermalController : MonoBehaviour
             _hud = null;
         }
 
-        if (Overlay)
+        if (_overlay)
         {
-            if (Overlay!.OverlayMaterial) { Destroy(Overlay.OverlayMaterial); }
+            if (_overlay!.OverlayMaterial) { Destroy(_overlay.OverlayMaterial); }
 
-            Destroy(Overlay);
-            Overlay = null;
+            Destroy(_overlay);
+            _overlay = null;
         }
 
         CagLog.Info($"[WTT-CAG] Fusion thermal torn down on {name}.");
+    }
+
+    private void OnDisable()
+    {
+        if (_zoneCamera) { _zoneCamera!.SetActive(false); }
+        if (_overlay) { _overlay!.RebuildCommandBuffer(false); }
+        if (_overlayCamera) { _overlayCamera!.SetCameraEnabled(false); }
+        if (_hud) { _hud!.SetVisible(false); }
     }
 }
 

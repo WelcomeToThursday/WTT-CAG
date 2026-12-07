@@ -109,14 +109,9 @@ public static class ThermalMaterialProperties
         material.SetFloat(RenderMode, mode.RenderMode);
     }
 
-    public static void ApplyComposite(Material material, ThermalDeviceProfile? profile, NightVision nightVision)
+    public static void ApplyComposite(Material material, ThermalDeviceProfile profile, Camera camera,
+        NightVision? legacyNightVision, NightVisionController? renderStackNightVision)
     {
-        if (profile == null)
-        {
-            material.SetFloat(ThermalZoneEnabled, 0f);
-            return;
-        }
-
         var zoneTexture = FusionThermalZoneCamera.Instance ? FusionThermalZoneCamera.Instance!.ThermalTexture : null;
 
         if (zoneTexture)
@@ -124,7 +119,7 @@ public static class ThermalMaterialProperties
             material.SetTexture(ThermalZoneRT, zoneTexture);
         }
 
-        material.SetFloat(ThermalZoneEnabled, profile.ZoneEnabled.Value && FusionThermalState.ThermalOn && nightVision.On ? 1f : 0f);
+        material.SetFloat(ThermalZoneEnabled, zoneTexture && profile.ZoneEnabled.Value && FusionThermalState.ThermalOn ? 1f : 0f);
         material.SetFloat(ThermalZoneOpacity, profile.Opacity.Value);
 
         var screenAspect = (float)Screen.width / Mathf.Max(Screen.height, 1);
@@ -145,8 +140,7 @@ public static class ThermalMaterialProperties
         material.SetVectorArray(Zones, ZoneBuffer);
         material.SetFloat(ZoneCount, count);
 
-        var camera = nightVision.GetComponent<Camera>();
-        var aspect = camera ? camera.aspect : 1.777f;
+        var aspect = camera.aspect;
 
         var rectangle = profile.ZoneShape.Value == 1;
 
@@ -158,7 +152,7 @@ public static class ThermalMaterialProperties
             material.SetFloat(ZoneRectSoftness, profile.RectSoftness.Value);
         }
 
-        ApplyTubeMask(material, profile, nightVision, aspect);
+        ApplyTubeMask(material, profile, legacyNightVision, renderStackNightVision, aspect);
 
         var heatKeyOnly = FusionThermalState.CurrentMode(profile).HeatKeyOnly ?? profile.HeatKeyOnly.Value;
 
@@ -235,7 +229,8 @@ public static class ThermalMaterialProperties
         return new Vector4(rect.x + inset * unitX, rect.y + inset * unitY, rect.z - inset * unitX, rect.w - inset * unitY);
     }
 
-    private static void ApplyTubeMask(Material material, ThermalDeviceProfile profile, NightVision nightVision, float aspect)
+    private static void ApplyTubeMask(Material material, ThermalDeviceProfile profile,
+        NightVision? legacyNightVision, NightVisionController? renderStackNightVision, float aspect)
     {
         if (!profile.ClipToTubes.Value)
         {
@@ -244,19 +239,17 @@ public static class ThermalMaterialProperties
             return;
         }
 
-        // Default: the mask in the shared TextureMask - in practice the game's thermal mask, which every
-        // goggle's Tube Mask Scale and Edge were tuned against. UseGoggleTubeMask uses the goggle's real
-        // tube mask (NightVision.Mask) instead, which needs that goggle retuned.
+        // RenderStack already exposes the active camera mask. The legacy camera also has a separate goggle mask.
         var useGoggleMask = profile.UseGoggleTubeMask.Value;
-        var textureMask = nightVision.TextureMask;
-
-        var mask = useGoggleMask ? nightVision.Mask : textureMask != null ? textureMask.Mask : null;
-        var maskSize = useGoggleMask ? nightVision.MaskSize : textureMask != null ? textureMask.Size : 1f;
+        var legacyMaskEffect = legacyNightVision?.TextureMask;
+        var renderStackMaskEffect = renderStackNightVision?._textureMaskEffect;
+        var mask = renderStackMaskEffect?.Mask ?? (useGoggleMask ? legacyNightVision?.Mask : legacyMaskEffect?.Mask);
+        var maskSize = renderStackMaskEffect?.Size ?? (useGoggleMask ? legacyNightVision?.MaskSize : legacyMaskEffect?.Size) ?? 1f;
 
         if (!mask)
         {
             material.SetFloat(TubeClip, 0f);
-            LogTubeClip(profile, $"requested but not applied - no {(useGoggleMask ? "goggle tube" : "TextureMask")} mask on this NightVision");
+            LogTubeClip(profile, "requested but no mask is available on this NightVision");
             return;
         }
 
@@ -264,7 +257,7 @@ public static class ThermalMaterialProperties
 
         if (size < 0.0001f) { size = 1f; }
 
-        LogTubeClip(profile, $"on - {(useGoggleMask ? "goggle tube" : "thermal")} mask '{mask!.name}' {mask.width}x{mask.height}, size {maskSize} x {profile.TubeMaskScale.Value}, channel {profile.TubeMaskChannel.Value}");
+        LogTubeClip(profile, $"on - mask '{mask!.name}' {mask.width}x{mask.height}, size {maskSize} x {profile.TubeMaskScale.Value}, channel {profile.TubeMaskChannel.Value}");
 
         material.SetFloat(TubeClip, 1f);
         material.SetTexture(TubeMask, mask);

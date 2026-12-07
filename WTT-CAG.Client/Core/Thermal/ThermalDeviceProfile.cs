@@ -133,7 +133,7 @@ public class ThermalDeviceProfile(string name, string templateId)
             return null;
         }
 
-        _resolvedOverlay = Plugin.Bundle!.LoadAsset<Texture2D>(want);
+        _resolvedOverlay = ThermalAssets.LoadByName<Texture2D>(Plugin.Bundle!, want);
 
         if (!_resolvedOverlay)
         {

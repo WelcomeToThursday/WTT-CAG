@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'WTT-CAG.Client' Or '$(MSBuildProjectName)' == 'WTT-CAG.Client.WikiLinksCompat'">
+    <UseInstalledClientReferences Condition="'$(UseInstalledClientReferences)' == '' And '$(DeployToSpt)' == 'true'">true</UseInstalledClientReferences>
+    <UseInstalledClientReferences Condition="'$(UseInstalledClientReferences)' == ''">false</UseInstalledClientReferences>
+
+    <!-- Keep installed-reference restores from replacing the package graph used by Rider. -->
+    <ArtifactsPath Condition="'$(UseInstalledClientReferences)' == 'true' And '$(ArtifactsPath)' == ''">$(MSBuildThisFileDirectory)Build/obj/installed-client</ArtifactsPath>
+  </PropertyGroup>
+</Project>

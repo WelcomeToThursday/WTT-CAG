@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using Il2CppInterop.Runtime;
 using UnityEngine;
 
 namespace WTT_CAG.Client.Core.Thermal;
@@ -37,9 +38,10 @@ public static class ThermalAssets
     }
 
     // Scriptable Build Pipeline bundles only answer to full paths, so fall back to the bundle's asset list.
-    private static T? LoadByName<T>(AssetBundle bundle, string assetName) where T : UnityEngine.Object
+    internal static T? LoadByName<T>(AssetBundle bundle, string assetName) where T : UnityEngine.Object
     {
-        var asset = bundle.LoadAsset<T>(assetName);
+        var type = Il2CppType.Of<T>();
+        var asset = bundle.LoadAsset(assetName, type)?.TryCast<T>();
 
         if (asset) { return asset; }
 
@@ -47,7 +49,7 @@ public static class ThermalAssets
         {
             if (!string.Equals(Path.GetFileNameWithoutExtension(path) ?? "", assetName, StringComparison.OrdinalIgnoreCase)) { continue; }
 
-            asset = bundle.LoadAsset<T>(path);
+            asset = bundle.LoadAsset(path, type)?.TryCast<T>();
 
             if (asset) { return asset; }
         }
