@@ -12,7 +12,6 @@ using WTT_CAG.Client.Config;
 using WTT_CAG.Client.Content.Thermals.Bodies;
 using WTT_CAG.Client.Content.Thermals;
 using WTT_CAG.Client.Content.Thermals.Fusion;
-using WTT_CAG.Client.Content.Thermals.Holosun;
 using WTT_CAG.Client.Core;
 using WTT_CAG.Client.Core.Thermal;
 using WTT_CAG.Client.Patches.PlayerPatches;
@@ -45,7 +44,6 @@ public class Plugin : BasePlugin
         if (LoadThermalAssets())
         {
             ClassInjector.RegisterTypeInIl2Cpp<CorpseCooling>();
-            ClassInjector.RegisterTypeInIl2Cpp<HolosunThermalOptic>();
             ClassInjector.RegisterTypeInIl2Cpp<FusionThermalHud>();
             ClassInjector.RegisterTypeInIl2Cpp<FusionThermalOverlay>();
             ClassInjector.RegisterTypeInIl2Cpp<FusionThermalOverlayCamera>();
@@ -54,6 +52,7 @@ public class Plugin : BasePlugin
             AddComponent<ThermalUpdater>();
 
             EnablePatch(new SetMaterialPropertiesPatch());
+            EnablePatch(new OpticThermalPatch());
             EnablePatch(new PlayerOnDeadPatch());
         }
     }

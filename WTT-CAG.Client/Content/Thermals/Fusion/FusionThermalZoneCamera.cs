@@ -69,6 +69,7 @@ public class FusionThermalZoneCamera(IntPtr pointer) : MonoBehaviour(pointer)
 
     private Material? _agcMaterial;
     private RenderTexture? _agcRt;
+    private Texture2D? _agcReadback;
     private CommandBuffer? _agcBuffer;
     private bool _agcBufferAttached;
     private float[]? _agcScratch;
@@ -370,10 +371,11 @@ public class FusionThermalZoneCamera(IntPtr pointer) : MonoBehaviour(pointer)
                 throw new InvalidOperationException("Could not create the auto gain render texture.");
             }
 
+            _agcReadback = new Texture2D(AgcWidth, height, TextureFormat.RFloat, false) { name = "CAG_ThermalAutoGainReadback" };
+
             _agcBuffer = new CommandBuffer { name = "CAG thermal auto gain" };
             _agcBuffer.Blit(BuiltinRenderTextureType.CameraTarget, _agcRt, _agcMaterial, AgcSamplePass);
             _agcBuffer.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
-            _agcBuffer.RequestAsyncReadback(_agcRt, OnAutoGainReadback);
 
             _thermalCamera!.AddCommandBuffer(AgcCameraEvent, _agcBuffer);
             _agcBufferAttached = true;
@@ -387,15 +389,21 @@ public class FusionThermalZoneCamera(IntPtr pointer) : MonoBehaviour(pointer)
         }
     }
 
-    private void OnAutoGainReadback(AsyncGPUReadbackRequest request)
+    // The game strips CommandBuffer.RequestAsyncReadback, so the sample is read back synchronously after the render
+    private void ReadAutoGain()
     {
-        if (this == null || request.hasError) { return; }
+        if (!_agcRt || !_agcReadback || DeviceProfile?.AutoGain.Value != true) { return; }
 
-        // Readbacks arrive once per thermal render; only the CPU sort is throttled.
+        // A synchronous read waits for the GPU, so it only runs at the update rate
         if (_agcValid && Time.unscaledTime - _agcLastTime < AgcUpdateInterval) { return; }
 
-        var data = request.GetData<float>();
-        var count = data.Length;
+        var previous = RenderTexture.active;
+        RenderTexture.active = _agcRt;
+        _agcReadback!.ReadPixels(new Rect(0f, 0f, _agcRt!.width, _agcRt.height), 0, 0, false);
+        RenderTexture.active = previous;
+
+        var pixels = _agcReadback.GetPixels();
+        var count = pixels.Length;
 
         if (count == 0) { return; }
 
@@ -403,7 +411,7 @@ public class FusionThermalZoneCamera(IntPtr pointer) : MonoBehaviour(pointer)
 
         for (var i = 0; i < count; i++)
         {
-            _agcScratch[i] = data[i];
+            _agcScratch[i] = pixels[i].r;
         }
         Array.Sort(_agcScratch);
 
@@ -468,6 +476,12 @@ public class FusionThermalZoneCamera(IntPtr pointer) : MonoBehaviour(pointer)
             _agcRt!.Release();
             Destroy(_agcRt);
             _agcRt = null;
+        }
+
+        if (_agcReadback)
+        {
+            Destroy(_agcReadback);
+            _agcReadback = null;
         }
 
         if (_agcMaterial)
@@ -829,6 +843,8 @@ public class FusionThermalZoneCamera(IntPtr pointer) : MonoBehaviour(pointer)
     private void OnPostRender()
     {
         QualitySettings.lodBias = _savedLodBias;
+
+        ReadAutoGain();
     }
 
     public RenderTexture? ThermalTexture => _thermalRt;

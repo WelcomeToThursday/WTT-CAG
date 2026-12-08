@@ -1,12 +1,10 @@
 using System.Collections.Generic;
-using System;
 using System.Reflection;
 using HarmonyLib;
 using SPTushonka.Reflection.Patching;
 using UnityEngine;
 using WTT_CAG.Client.Content.Thermals;
 using WTT_CAG.Client.Content.Thermals.Fusion;
-using WTT_CAG.Client.Content.Thermals.Holosun;
 using WTT_CAG.Client.Core.Thermal;
 using WTT_CAG.Client.Core;
 namespace WTT_CAG.Client.Patches.ThermalVisionPatches;
@@ -20,20 +18,13 @@ public class SetMaterialPropertiesPatch : ModulePatch
 
     private static readonly Dictionary<ThermalVision, RegisteredThermalDevice> _registeredThermalDevices = [];
     private static readonly Dictionary<ThermalVision, Material> _originalMaterials = [];
-    private static readonly Dictionary<ThermalVision, Func<ThermalVision, bool>> _opticValidators = [];
     private static readonly HashSet<ThermalVision> _cachedInstances = [];
 
-    public static bool Register(ThermalVision instance, Material material, EThermalDeviceType type, Func<ThermalVision, bool>? isCurrentOptic = null)
+    public static bool Register(ThermalVision instance, Material material, EThermalDeviceType type)
     {
         if (!instance || !material)
         {
             Plugin.logger!.LogWarning($"[WTT-CAG] Cannot register thermal material - instance: {(bool)instance} material: {(bool)material}");
-            return false;
-        }
-
-        if (type == EThermalDeviceType.HOLOSUN && isCurrentOptic == null)
-        {
-            Plugin.logger!.LogWarning("[WTT-CAG] Holosun registration requires a current optic validator.");
             return false;
         }
 
@@ -44,11 +35,6 @@ public class SetMaterialPropertiesPatch : ModulePatch
 
         _registeredThermalDevices[instance] = new RegisteredThermalDevice(material, type);
 
-        if (isCurrentOptic != null)
-        {
-            _opticValidators[instance] = isCurrentOptic;
-        }
-
         CagLog.Info($"[WTT-CAG] Registered {type} on {instance.gameObject.name}.");
 
         return true;
@@ -57,7 +43,6 @@ public class SetMaterialPropertiesPatch : ModulePatch
     public static void Unregister(ThermalVision instance)
     {
         _registeredThermalDevices.Remove(instance);
-        _opticValidators.Remove(instance);
         _cachedInstances.Remove(instance);
 
         if (_originalMaterials.TryGetValue(instance, out var original) && instance)
@@ -78,11 +63,7 @@ public class SetMaterialPropertiesPatch : ModulePatch
                 CagLog.Debug($"[WTT-CAG] ThermalVision found on {__instance.gameObject.name}.");
             }
 
-            // The pooled optic camera is picked up here; the zone camera registers itself.
-            if (!HolosunThermalOptic.TryAttach(__instance) || !_registeredThermalDevices.TryGetValue(__instance, out device))
-            {
-                return;
-            }
+            return;
         }
 
         if (device.DeviceType == EThermalDeviceType.FUSION_THERMAL_ZONE
@@ -92,27 +73,10 @@ public class SetMaterialPropertiesPatch : ModulePatch
             return;
         }
 
-        // The pooled optic camera serves whichever sight is aimed, so the claim is re-checked every frame.
-        if (device.DeviceType == EThermalDeviceType.HOLOSUN
-            && (!_opticValidators.TryGetValue(__instance, out var isCurrentOptic) || !isCurrentOptic(__instance)))
-        {
-            HolosunThermalOptic.Detach(__instance);
-            Unregister(__instance);
-            return;
-        }
-
         __instance._material = device.MaterialInstance;
 
         switch (device.DeviceType)
         {
-            case EThermalDeviceType.HOLOSUN:
-                __instance.IsGlitch = false;
-                __instance.IsPixelated = false;
-                __instance.IsMotionBlurred = false;
-
-                ThermalMaterialProperties.ApplyOptic(device.MaterialInstance, HolosunThermalOptic.ScopeMode);
-                break;
-
             case EThermalDeviceType.FUSION_THERMAL_ZONE:
                 ThermalMaterialProperties.ApplyZone(device.MaterialInstance, ThermalDeviceProfiles.Active);
                 break;

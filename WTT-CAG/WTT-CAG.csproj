@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <OutputType>Library</OutputType>
     <Version>1.2.1</Version>
-    <SptushonkaVersion>5.0.0-pre.202612011746</SptushonkaVersion>
+    <SptushonkaVersion>5.0.0-pre.202612031808</SptushonkaVersion>
     <!-- The two lines below will set the output path for the binaries -->
     <OutputPath>bin\$(Configuration)\$(ProjectName)\$(AssemblyName)-$(Version)\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
