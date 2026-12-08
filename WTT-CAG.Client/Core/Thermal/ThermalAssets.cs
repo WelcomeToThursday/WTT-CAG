@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
@@ -9,14 +9,39 @@ public static class ThermalAssets
 {
     private const string TraceShaderName = "ThermalTraceOverlay";
     private const string FusionShaderName = "FusionNVG";
+    private const string SensorShaderName = "FusionSensor";
+    private const string HeatLayerShaderName = "HeatLayer";
+
+    // The goggles' own heat model (ThermalHeatLayer). Null with an older bundle: the goggles then use
+    // the game's heat values only, as before.
+    public static Material? HeatLayerMaterial { get; private set; }
 
     public static Material? TraceMaterial { get; private set; }
 
     public static Material? FusionMaterial { get; private set; }
 
+    // Goggle-only sensor shader for the zone camera's ThermalVision. Null with an older bundle; the
+    // zone camera then falls back to TraceMaterial (old look, no coverage channel, no right-eye cue).
+    public static Material? SensorMaterial { get; private set; }
+
+    // Pass 3 of the sensor shader, the auto gain sample; -1 when SensorMaterial is null.
+    public static int SensorAgcPass { get; private set; } = -1;
+
+    // True when FusionNVG reads the coverage channel and draws the right-eye cue, and the sensor
+    // shader writes that channel. Both must come from the same rebuilt bundle.
+    public static bool CoverageSupported { get; private set; }
+
     // A compiled shader missing any of these was built from older source.
     private static readonly string[] TraceProperties = ["_TraceThreshold", "_OutlineIntensity", "_HotColor", "_ColdColor", "_HeatPower", "_HeatGain", "_HeatFloor", "_DebugHeat", "_ZoneSensorFx"];
     private static readonly string[] FusionProperties = ["_ThermalZoneEnabled", "_ZoneCount", "_ThermalZoneUvScale", "_ThermalZoneZoom", "_HeatKeyOnly", "_OverlayTex", "_ZoneDebugFill", "_ZoneShape", "_HeatKeyBackground", "_TubeMaskSoft"];
+
+    // Optional: present only in a FusionNVG built with the coverage channel and right-eye cue.
+    private static readonly string[] FusionCoverageProperties = ["_ThermalCoverageMode", "_RightCueEnabled", "_RightCueRect", "_RightCueOpacity", "_RightCueUvScale"];
+
+    private static readonly string[] SensorProperties = ["_RenderMode", "_HotColor", "_HeatFloor", "_ZoneSensorFx", "_AgcOn", "_ContourFadeStart", "_ContourFadeEnd", "_ContourFadeMin", "_ContourContrastGain"];
+
+    // EFT's ThermalVision blits passes 0 and 2 by index, so each name must sit at its index.
+    private static readonly string[] SensorPasses = ["SENSOR_DISPLAY_0", "PASSTHROUGH_1", "SENSOR_PREPROCESS_2", "AGC_SAMPLE_3"];
 
     public static AssetBundle? HudBundle;
 
@@ -55,10 +80,128 @@ public static class ThermalAssets
         return null;
     }
 
+    // The fullscreen goggle composite is drawn with this pass only. A Blit without a pass index runs
+    // every pass in the shader, which would also run any goggle sensor/AGC passes added to FusionNVG.
+    private const string FusionCompositePassName = "FUSION_GOGGLE_OVERLAY";
+
+    // -1 when the composite cannot be drawn safely; callers then skip the blit.
+    public static int FusionCompositePass { get; private set; } = -1;
+
     public static void Load(AssetBundle bundle)
     {
         TraceMaterial = BuildMaterial(bundle, TraceShaderName, "ThermalTraceOverlayMat_Runtime", TraceProperties);
         FusionMaterial = BuildMaterial(bundle, FusionShaderName, "FusionNVGMat_Runtime", FusionProperties);
+        FusionCompositePass = ResolveCompositePass(FusionMaterial);
+        SensorMaterial = BuildSensorMaterial(bundle);
+        SensorAgcPass = SensorMaterial ? 3 : -1;
+        CoverageSupported = SensorMaterial && FusionMaterial && HasAll(FusionMaterial!, FusionCoverageProperties);
+        HeatLayerMaterial = BuildHeatLayerMaterial(bundle);
+
+        if (SensorMaterial && FusionMaterial && !CoverageSupported)
+        {
+            Plugin.logger!.LogWarning("[WTT-CAG] FusionSensor is in the bundle but FusionNVG is older - the goggles key on colour and have no right-eye cue. Rebuild both shaders together.");
+        }
+
+        CagLog.Info($"[WTT-CAG] Goggle sensor: {(SensorMaterial ? "FusionSensor" : "shared trace shader (legacy)")}, coverage channel: {CoverageSupported}.");
+    }
+
+    private static Material? BuildHeatLayerMaterial(AssetBundle bundle)
+    {
+        var shader = LoadByName<Shader>(bundle, HeatLayerShaderName);
+
+        if (!shader)
+        {
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{HeatLayerShaderName}' not in the bundle - the goggles use the game's heat values only. Rebuild the bundle for the goggle heat model.");
+            return null;
+        }
+
+        if (!shader!.isSupported)
+        {
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{shader.name}' is not supported on this GPU - the goggles use the game's heat values only.");
+            return null;
+        }
+
+        CagLog.Info($"[WTT-CAG] Loaded shader '{shader.name}' (goggle heat model).");
+        return new Material(shader) { name = "HeatLayerMat_Runtime", hideFlags = HideFlags.DontSave };
+    }
+
+    private static bool HasAll(Material material, string[] properties)
+    {
+        foreach (var property in properties)
+        {
+            if (!material.HasProperty(property)) { return false; }
+        }
+
+        return true;
+    }
+
+    // Optional. Anything wrong with it is a warning and the goggles fall back to the shared trace
+    // shader, exactly as before this shader existed.
+    private static Material? BuildSensorMaterial(AssetBundle bundle)
+    {
+        var shader = LoadByName<Shader>(bundle, SensorShaderName);
+
+        if (shader == null)
+        {
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{SensorShaderName}' not in the bundle - the goggles use the shared trace shader. Rebuild the bundle for the goggle contour, auto gain and right-eye fixes.");
+            return null;
+        }
+
+        var material = new Material(shader) { name = "FusionSensorMat_Runtime" };
+        string? problem = null;
+
+        if (!HasAll(material, SensorProperties))
+        {
+            problem = "it is missing expected properties";
+        }
+        else if (material.passCount < SensorPasses.Length)
+        {
+            problem = $"it has {material.passCount} passes, expected {SensorPasses.Length}";
+        }
+        else
+        {
+            for (var i = 0; i < SensorPasses.Length; i++)
+            {
+                if (material.FindPass(SensorPasses[i]) != i)
+                {
+                    problem = $"pass '{SensorPasses[i]}' is not at index {i}";
+                    break;
+                }
+            }
+        }
+
+        if (problem != null)
+        {
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{shader.name}' in the bundle is unusable ({problem}) - the goggles use the shared trace shader.");
+            UnityEngine.Object.Destroy(material);
+            return null;
+        }
+
+        CagLog.Info($"[WTT-CAG] Loaded shader '{shader.name}'.");
+        return material;
+    }
+
+    private static int ResolveCompositePass(Material? material)
+    {
+        if (!material) { return -1; }
+
+        var named = material!.FindPass(FusionCompositePassName);
+
+        if (named >= 0)
+        {
+            CagLog.Info($"[WTT-CAG] FusionNVG composite pass '{FusionCompositePassName}' = {named} of {material.passCount}.");
+            return named;
+        }
+
+        // A single-pass FusionNVG under another name is still the composite.
+        if (material.passCount == 1)
+        {
+            CagLog.Info($"[WTT-CAG] FusionNVG has one pass and no '{FusionCompositePassName}' name; using pass 0.");
+            return 0;
+        }
+
+        Plugin.logger!.LogError($"[WTT-CAG] FusionNVG has {material.passCount} passes but none is named '{FusionCompositePassName}'. The goggle composite is disabled until the bundle is rebuilt.");
+        return -1;
     }
 
     private static Material? BuildMaterial(AssetBundle bundle, string shaderName, string materialName, string[] expectedProperties)

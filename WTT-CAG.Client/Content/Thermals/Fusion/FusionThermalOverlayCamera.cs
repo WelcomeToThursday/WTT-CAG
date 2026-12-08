@@ -1,6 +1,7 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.Rendering;
 using WTT_CAG.Client.Core;
+using WTT_CAG.Client.Core.Thermal;
 
 namespace WTT_CAG.Client.Content.Thermals.Fusion;
 
@@ -75,9 +76,11 @@ public class FusionThermalOverlayCamera : MonoBehaviour
         _drawing = draw;
         _commandBuffer.Clear();
 
-        if (!draw) { return; }
+        var pass = ThermalAssets.FusionCompositePass;
 
-        _commandBuffer.Blit(Texture2D.blackTexture, BuiltinRenderTextureType.CameraTarget, OverlayMaterial);
+        if (!draw || pass < 0) { return; }
+
+        _commandBuffer.Blit(Texture2D.blackTexture, BuiltinRenderTextureType.CameraTarget, OverlayMaterial, pass);
     }
 
     public void SetCameraEnabled(bool on)

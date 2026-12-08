@@ -1147,31 +1147,6 @@
     "currencyId": "MONEY_ROUBLES",
     "price": 155305
   },
- /* { // Giena Tactics Alligator cloak over Velocity BOSS Rugby - MultiCam Tropic
-    "type": "top",
-    "suiteId": "6b1065cfc5cdf39f1abfe7fe",
-    "outfitId": "6b1065d09021cc702e4bc5f2",
-    "topId": "6b1065d19b67bd728c173edb",
-    "handsId": "6b1065d2867e0b4741f72777",
-    "locales": {
-      "en": {
-        "name": "Alligator Sniper Cloak (MultiCam Tropic)",
-        "description": "Giena Tactics"
-      }
-    },
-    "topBundlePath": "Clothing/Uppers/leafsuit/gator_mct_top.bundle",
-    "handsBundlePath": "Clothing/Hands/leafsuit/gator_mct_hands.bundle",
-    "traderId": "69eccbae0764116786033c2e",
-    "side": [
-      "Usec",
-      "Bear"
-    ],
-    "loyaltyLevel": 3,
-    "profileLevel": 33,
-    "standing": 0,
-    "currencyId": "MONEY_ROUBLES",
-    "price": 300000
-  },
   { // STALKER leaf suit top - A-TACS FG
     "type": "top",
     "suiteId": "6b1065d38965dc9e3fbfd018",
@@ -1197,6 +1172,32 @@
     "currencyId": "MONEY_ROUBLES",
     "price": 120000
   },
+  { // Giena Tactics Alligator cloak over Velocity BOSS Rugby - MultiCam Tropic
+    "type": "top",
+    "suiteId": "6b1065cfc5cdf39f1abfe7fe",
+    "outfitId": "6b1065d09021cc702e4bc5f2",
+    "topId": "6b1065d19b67bd728c173edb",
+    "handsId": "6b1065d2867e0b4741f72777",
+    "locales": {
+      "en": {
+        "name": "Alligator Sniper Cloak (MultiCam Tropic)",
+        "description": "Giena Tactics"
+      }
+    },
+    "topBundlePath": "Clothing/Uppers/leafsuit/gator_mct_top.bundle",
+    "handsBundlePath": "Clothing/Hands/leafsuit/gator_mct_hands.bundle",
+    "traderId": "69eccbae0764116786033c2e",
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "loyaltyLevel": 3,
+    "profileLevel": 33,
+    "standing": 0,
+    "currencyId": "MONEY_ROUBLES",
+    "price": 300000
+  },
+ 
   { // STALKER leaf suit top - Oakleaf
     "type": "top",
     "suiteId": "6b1065d7f78ae9c278a29e4a",
@@ -1271,7 +1272,7 @@
     "price": 85000,
     "questRequirements": [],
     "achievementRequirements": []
-  }, */
+  }, 
   { // Patagonia PCU Level 5 - CADPAT Arctic
     "type": "top",
     "suiteId": "6b1065e1673e886309b020c9",

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Comfort.Common;
 using EFT;
 using UnityEngine;
@@ -70,7 +70,11 @@ public static class ThermalDeviceProfiles
             fxNoise: true, fxFpsStuck: true, fxMotionBlur: true, fxGlitch: true,
             modes: [ThermalMode.WhiteHot, ThermalMode.BlackHot, ThermalMode.EdgeDetect],
             zoomLevels: [1f, 2f, 0.5f],
-            hud: "SkeetIrHud", hudNeedsThermal: true, hudOffsetX: -225.3521f, hudOffsetY: 45.6338f);
+            hud: "SkeetIrHud", hudNeedsThermal: true, hudOffsetX: -225.3521f, hudOffsetY: 45.6338f,
+            // Right PVS-14: faint cue at 10% of the left. Starting rectangle is the left one mirrored
+            // about screen centre; tune it to the real right tube.
+            rightCue: true, rightCueOpacityRatio: 0.10f,
+            rightCueRectWidth: 754.9296f, rightCueRectHeight: 509.39f, rightCueRectOffsetX: 352.1127f, rightCueRectInset: 32.39437f, rightCueSoftness: 0.03f);
 
         CagLog.Info($"[WTT-CAG] Registered {ProfileCache.Count} thermal device profile(s).");
     }
@@ -162,7 +166,20 @@ public static class ThermalDeviceProfiles
         float hudOffsetY = 0f,
         float hudScale = 1f,
         bool holdZoomWhenAiming = false,
-        bool offInCycle = false)
+        bool offInCycle = false,
+        float captureFov = 0f,
+        float contourFadeStart = 150f,
+        float contourFadeEnd = 600f,
+        float contourFadeMin = 0.4f,
+        float contourContrastGain = 4f,
+        bool rightCue = false,
+        float rightCueOpacityRatio = 0.10f,
+        float rightCueRectWidth = 750f,
+        float rightCueRectHeight = 510f,
+        float rightCueRectOffsetX = 350f,
+        float rightCueRectOffsetY = 0f,
+        float rightCueRectInset = 0f,
+        float rightCueSoftness = 0.03f)
     {
         var profile = new ThermalDeviceProfile(name, templateId);
 
@@ -212,6 +229,11 @@ public static class ThermalDeviceProfiles
         profile.HotColor.Default = hot ?? new Color(1.0f, 0.357f, 0.0f, 1f);
         profile.ColdColor.Default = cold ?? new Color(0.0f, 0.02f, 0.0f, 1f);
         profile.HeatFloor.Default = heatFloor;
+        // Off: the T-7 curve is experimental until it is calibrated against a live target.
+        profile.GameCurve.Default = false;
+        profile.CalColorCoef.Default = 0.2f;     // T-7 MainTexColorCoef
+        profile.CalMinTemp.Default = 0.25f;      // T-7 MinimumTemperatureValue
+        profile.CalRampShift.Default = -0.059f;  // T-7 RampShift
         profile.AutoGain.Default = autoGain;
         profile.HeatGain.Default = heatGain;
         profile.HeatPower.Default = heatPower;
@@ -239,6 +261,21 @@ public static class ThermalDeviceProfiles
         profile.HudOffsetY.Default = hudOffsetY;
         profile.HudScale.Default = hudScale;
         profile.HoldZoomWhenAiming.Default = holdZoomWhenAiming;
+
+        profile.CaptureFov.Default = captureFov;
+        profile.ContourFadeStart.Default = contourFadeStart;
+        profile.ContourFadeEnd.Default = contourFadeEnd;
+        profile.ContourFadeMin.Default = contourFadeMin;
+        profile.ContourContrastGain.Default = contourContrastGain;
+
+        profile.RightCueEnabled.Default = rightCue;
+        profile.RightCueOpacityRatio.Default = rightCueOpacityRatio;
+        profile.RightCueRectWidth.Default = rightCueRectWidth;
+        profile.RightCueRectHeight.Default = rightCueRectHeight;
+        profile.RightCueRectOffsetX.Default = rightCueRectOffsetX;
+        profile.RightCueRectOffsetY.Default = rightCueRectOffsetY;
+        profile.RightCueRectInset.Default = rightCueRectInset;
+        profile.RightCueSoftness.Default = rightCueSoftness;
 
         ProfileCache.Add(profile);
     }

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System;
 using System.IO;
 using BepInEx;
@@ -6,12 +6,14 @@ using BepInEx.Logging;
 using BepInEx.Configuration;
 using SPT.Reflection.Patching;
 using UnityEngine;
-//using WTT_CAG.Client.AMPArms;
 using WTT_CAG.Client.Config;
 using WTT_CAG.Client.Content.Thermals;
+using WTT_CAG.Client.Content.HelmetAccessories;
 using WTT_CAG.Client.Content.Thermals.Fusion;
 using WTT_CAG.Client.Core;
+using WTT_CAG.Client.Core.HelmetAccessories;
 using WTT_CAG.Client.Core.Thermal;
+using WTT_CAG.Client.Patches.HelmetAccessoryPatches;
 using WTT_CAG.Client.Patches.NightVisionPatches;
 using WTT_CAG.Client.Patches.PlayerPatches;
 using WTT_CAG.Client.Patches.ThermalVisionPatches;
@@ -19,6 +21,7 @@ using WTT_CAG.Client.Patches.ThermalVisionPatches;
 namespace WTT_CAG.Client;
 
 [BepInPlugin(PluginConstants.Guid, PluginConstants.Name, PluginConstants.Version)]
+[BepInIncompatibility("com.lennoxp90.coti")]
 public class Plugin : BaseUnityPlugin
 {
     private const string ThermalBundleName = "ThermalTraceOverlay.bundle";
@@ -28,17 +31,8 @@ public class Plugin : BaseUnityPlugin
     private static ConfigFile? _configFile;
     internal static string? PluginFolder;
 
-    //internal static Dictionary<string, HelmetSlotConfigSection> HelmetConfigs = new();
-    //internal static readonly List<CAGConfigurationManagerAttributes> AMPEditorAttributes = [];
-
     // Kept open after startup so device overlay textures can be loaded by name later.
     internal static AssetBundle? Bundle;
-
-   // internal static void RegisterHelmet(HelmetSlotConfigSection section)
-   // {
-    //    ((IConfigSection)section).Init(_configFile!);
-    //    HelmetConfigs.Add(section.HelmetTpl!, section);
-   // }
 
     private void Awake()
     {
@@ -57,6 +51,33 @@ public class Plugin : BaseUnityPlugin
             EnablePatch(new OnPreCullPatch());
             EnablePatch(new PlayerOnDeadPatch());
         }
+
+        EnableHelmetAccessories();
+    }
+
+    // Independent of the thermal assets. Each patch fails inert on its own if its target is missing
+    // in this game build; the log names it.
+    private void EnableHelmetAccessories()
+    {
+        AccessoryPoseStore.Load(BepInEx.Paths.ConfigPath);
+        AccessoryPoseStore.Changed += HelmetAccessoryFitter.OnPoseChanged;
+
+        // Fitting: every build.
+        EnablePatch(new SlotViewInsertItemPatch());
+        EnablePatch(new SlotViewRemoveItemPatch());
+        EnablePatch(new PlayerBodyCreateAndParentPatch());
+        EnablePatch(new ObservedModChangePatch());
+        EnablePatch(new WeaponPreviewPositionPatch());
+
+        // Editing: debug builds only (BuildFlags.HelmetAccessoryEditing).
+        if (!BuildFlags.HelmetAccessoryEditing) { return; }
+
+        EnablePatch(new WeaponPreviewRotatePatch());
+        EnablePatch(new WeaponPreviewZoomPatch());
+        EnablePatch(new ItemSpecificationPanelShowPatch());
+        EnablePatch(new ItemSpecificationPanelClosePatch());
+
+        HelmetAccessoryEditor.Install(gameObject);
     }
 
     private void Update()
@@ -65,16 +86,10 @@ public class Plugin : BaseUnityPlugin
 
         if (KeyboardConfigSection.ThermalModeKey?.Value.IsDown() == true) { FusionThermalState.CycleMode(); }
         if (KeyboardConfigSection.ThermalZoomKey?.Value.IsDown() == true) { FusionThermalState.CycleZoom(); }
-
-        //if (KeyboardConfigSection.CopyConfigKey?.Value.IsDown() != true) { return; }
-        //logger!.LogInfo("===== HELMET CONFIG SNAPSHOT =====");
-
-       // foreach (var section in HelmetConfigs.Values)
-       // {
-      //      logger.LogInfo(section.ToCSharpSnippet());
-      //  }
-
-      //  logger.LogInfo("==================================");
+        // Null unless the debug build bound it.
+        if (KeyboardConfigSection.HeatProbeKey?.Value.IsDown() == true) { ThermalHeatProbe.Probe(); }
+        // Null unless BuildFlags.HelmetAccessoryEditing bound it.
+        if (KeyboardConfigSection.HelmetAccessoryEditKey?.Value.IsDown() == true) { HelmetAccessoryEditor.Toggle(); }
     }
 
     private static bool LoadThermalAssets()

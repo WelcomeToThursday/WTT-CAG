@@ -1,4 +1,4 @@
-﻿using BSG.CameraEffects;
+using BSG.CameraEffects;
 using UnityEngine;
 using WTT_CAG.Client.Config;
 using WTT_CAG.Client.Content.Thermals.Fusion;
@@ -19,6 +19,10 @@ public static class ThermalMaterialProperties
     private static readonly int HeatPower = Shader.PropertyToID("_HeatPower");
     private static readonly int HeatFloor = Shader.PropertyToID("_HeatFloor");
     private static readonly int DebugHeat = Shader.PropertyToID("_DebugHeat");
+    private static readonly int GameCurve = Shader.PropertyToID("_GameCurve");
+    private static readonly int CalColorCoef = Shader.PropertyToID("_CalColorCoef");
+    private static readonly int CalMinTemp = Shader.PropertyToID("_CalMinTemp");
+    private static readonly int CalRampShift = Shader.PropertyToID("_CalRampShift");
     private static readonly int TraceThreshold = Shader.PropertyToID("_TraceThreshold");
     private static readonly int TraceSoftness = Shader.PropertyToID("_TraceSoftness");
     private static readonly int TraceIntensity = Shader.PropertyToID("_TraceIntensity");
@@ -63,6 +67,29 @@ public static class ThermalMaterialProperties
     private static readonly int ScreenUvScale = Shader.PropertyToID("_ScreenUvScale");
     private static readonly int ScreenUvOffset = Shader.PropertyToID("_ScreenUvOffset");
 
+    private static readonly int ContourFadeStart = Shader.PropertyToID("_ContourFadeStart");
+    private static readonly int ContourFadeEnd = Shader.PropertyToID("_ContourFadeEnd");
+    private static readonly int ContourFadeMin = Shader.PropertyToID("_ContourFadeMin");
+    private static readonly int ContourContrastGain = Shader.PropertyToID("_ContourContrastGain");
+
+    private static readonly int ThermalCoverageMode = Shader.PropertyToID("_ThermalCoverageMode");
+    private static readonly int RightCueEnabled = Shader.PropertyToID("_RightCueEnabled");
+    private static readonly int RightCueRect = Shader.PropertyToID("_RightCueRect");
+    private static readonly int RightCueSoftness = Shader.PropertyToID("_RightCueSoftness");
+    private static readonly int RightCueOpacity = Shader.PropertyToID("_RightCueOpacity");
+    private static readonly int RightCueUvScale = Shader.PropertyToID("_RightCueUvScale");
+    private static readonly int SensorHotColor = Shader.PropertyToID("_SensorHotColor");
+    private static readonly int SensorColdColor = Shader.PropertyToID("_SensorColdColor");
+    private static readonly int SensorIntensity = Shader.PropertyToID("_SensorIntensity");
+    private static readonly int SensorHeatAxis = Shader.PropertyToID("_SensorHeatAxis");
+    private static readonly int SensorHeatProjection = Shader.PropertyToID("_SensorHeatProjection");
+
+    // Coverage modes FusionNVG understands. See FusionSensor.shader's output contract.
+    private const float CoverageLegacy = 0f;
+    private const float CoverageHeat = 1f;
+    private const float CoverageContour = 2f;
+    private const int ContourRenderMode = 2;
+
     private static readonly Vector4[] ZoneBuffer = new Vector4[ThermalDeviceProfile.MaxZones];
 
     private static string? _lastTubeClipState;
@@ -100,13 +127,25 @@ public static class ThermalMaterialProperties
         material.SetFloat(HeatGain, profile.HeatGain.Value);
         material.SetFloat(HeatPower, profile.HeatPower.Value);
         material.SetFloat(HeatFloor, profile.HeatFloor.Value);
-        material.SetFloat(DebugHeat, ThermalConfigSection.DebugShowRawHeat.Value ? 1f : 0f);
+        material.SetFloat(DebugHeat, ThermalConfigSection.DebugShowSensorInput.Value ? 2f : ThermalConfigSection.DebugShowRawHeat.Value ? 1f : 0f);
         material.SetFloat(TraceThreshold, profile.TraceThreshold.Value);
         material.SetFloat(TraceSoftness, profile.TraceSoftness.Value);
         material.SetFloat(TraceIntensity, profile.TraceIntensity.Value);
         material.SetFloat(OutlineIntensity, profile.OutlineIntensity.Value);
         material.SetFloat(OutlineWidth, profile.OutlineWidth.Value);
         material.SetFloat(RenderMode, mode.RenderMode);
+
+        // FusionSensor only; ignored by the legacy trace shader.
+        material.SetFloat(ContourFadeStart, profile.ContourFadeStart.Value);
+        material.SetFloat(ContourFadeEnd, profile.ContourFadeEnd.Value);
+        material.SetFloat(ContourFadeMin, profile.ContourFadeMin.Value);
+        material.SetFloat(ContourContrastGain, profile.ContourContrastGain.Value);
+
+        // The game's heat curve needs its BlackHot palette, which the zone camera checks for.
+        material.SetFloat(GameCurve, profile.GameCurve.Value && FusionThermalZoneCamera.GameRampReady ? 1f : 0f);
+        material.SetFloat(CalColorCoef, profile.CalColorCoef.Value);
+        material.SetFloat(CalMinTemp, profile.CalMinTemp.Value);
+        material.SetFloat(CalRampShift, profile.CalRampShift.Value);
     }
 
     public static void ApplyComposite(Material material, ThermalDeviceProfile? profile, NightVision nightVision)
@@ -167,9 +206,14 @@ public static class ThermalMaterialProperties
         material.SetFloat(HeatKeySoftness, profile.HeatKeySoftness.Value);
         material.SetFloat(HeatKeyBackground, profile.HeatKeyBackground.Value);
 
+        ApplyCoverageAndCue(material, profile, aspect);
+
         material.SetFloat(ZoneAspect, aspect);
-        material.SetFloat(ThermalZoneZoom, profile.Zoom.Value * FusionThermalState.ZoomFactor(profile));
+        // LogicalCropZoom is 1 unless the sensor captures wider than its FOV (Capture FOV); it then
+        // keeps the main zone at its original crop and zoom.
+        material.SetFloat(ThermalZoneZoom, profile.Zoom.Value * FusionThermalState.ZoomFactor(profile) * FusionThermalZoneCamera.LogicalCropZoom);
         material.SetFloat(ThermalZoneUvScale, FusionThermalZoneCamera.ZoneUVScale);
+
 
         if (BuildFlags.DebugBuild)
         {
@@ -212,25 +256,85 @@ public static class ThermalMaterialProperties
         CagLog.Info($"[WTT-CAG] {line}");
     }
 
+    // Coverage channel and the right-eye cue. Both need FusionSensor in the zone camera and a FusionNVG
+    // that reads it; otherwise FusionNVG keys on colour as it always did and the cue stays off.
+    private static void ApplyCoverageAndCue(Material material, ThermalDeviceProfile profile, float aspect)
+    {
+        var coverage = ThermalAssets.CoverageSupported && FusionThermalZoneCamera.UsesSensorShader;
+        var mode = FusionThermalState.CurrentMode(profile);
+        var contour = mode.RenderMode == ContourRenderMode;
+
+        // The sensor's palette and Brightness, so FusionNVG can read heat back from the colour:
+        // the sensor writes lerp(cold, hot, heat), so heat = dot(rgb - cold, (hot - cold) / |hot - cold|^2).
+        var hot = mode.HotColor ?? profile.HotColor.Value;
+        var cold = mode.ColdColor ?? profile.ColdColor.Value;
+        var span = new Vector3(hot.r - cold.r, hot.g - cold.g, hot.b - cold.b);
+        var spanSq = span.sqrMagnitude;
+        var projectable = coverage && spanSq > 1e-4f;
+
+        material.SetColor(SensorHotColor, hot);
+        material.SetColor(SensorColdColor, cold);
+        material.SetFloat(SensorIntensity, profile.TraceIntensity.Value);
+        material.SetVector(SensorHeatAxis, projectable ? (Vector4)(span / spanSq) : Vector4.zero);
+        material.SetFloat(SensorHeatProjection, projectable ? 1f : 0f);
+
+        // Debug views show the sensor image as-is: no key, no palette inversion, no Brightness.
+        if (ThermalConfigSection.DebugShowRawHeat.Value || ThermalConfigSection.DebugShowSensorInput.Value)
+        {
+            material.SetFloat(ThermalCoverageMode, coverage ? CoverageHeat : CoverageLegacy);
+            material.SetFloat(SensorIntensity, 1f);
+            material.SetFloat(HeatKeyOnly, 0f);
+            material.SetFloat(RightCueEnabled, 0f);
+            return;
+        }
+
+        material.SetFloat(ThermalCoverageMode, !coverage ? CoverageLegacy : contour ? CoverageContour : CoverageHeat);
+
+        var cue = coverage && profile.RightCueEnabled.Value && profile.RightCueOpacityRatio.Value > 0f;
+
+        material.SetFloat(RightCueEnabled, cue ? 1f : 0f);
+
+        if (!cue) { return; }
+
+        material.SetVector(RightCueRect, HudRectangle(profile.RightCueRectWidth.Value, profile.RightCueRectHeight.Value, profile.RightCueRectOffsetX.Value, profile.RightCueRectOffsetY.Value, profile.RightCueRectInset.Value, aspect));
+        material.SetFloat(RightCueSoftness, profile.RightCueSoftness.Value);
+        material.SetFloat(RightCueOpacity, Mathf.Clamp01(profile.RightCueOpacityRatio.Value * profile.Opacity.Value));
+
+        // Registered 1x at the current view, independent of the main zone's zoom, digital zoom and
+        // Hold Zoom When Aiming.
+        material.SetFloat(RightCueUvScale, FusionThermalZoneCamera.RegisteredUVScale);
+    }
+
     private static Vector4 ZoneRectangle(ThermalDeviceProfile profile, float aspect)
+    {
+        var hud = FusionThermalHud.Instance;
+
+        if (profile.RectFromHud.Value && hud && hud!.Profile == profile && hud.TryGetDisplayRect(out var hudRect))
+        {
+            return Inset(hudRect, profile.RectInset.Value, aspect);
+        }
+
+        return HudRectangle(profile.RectWidth.Value, profile.RectHeight.Value, profile.RectOffsetX.Value, profile.RectOffsetY.Value, profile.RectInset.Value, aspect);
+    }
+
+    // A rectangle given in HUD canvas units (the screen is 1080 tall), as screen UV min/max.
+    private static Vector4 HudRectangle(float width, float height, float offsetX, float offsetY, float inset, float aspect)
     {
         var unitY = 1f / FusionThermalHud.CanvasHeight;
         var unitX = unitY / Mathf.Max(aspect, 0.01f);
 
-        var hud = FusionThermalHud.Instance;
-        Vector4 rect;
+        var centreX = 0.5f + offsetX * unitX;
+        var centreY = 0.5f + offsetY * unitY;
+        var halfWidth = width * 0.5f * unitX;
+        var halfHeight = height * 0.5f * unitY;
 
-        if (!profile.RectFromHud.Value || !hud || hud!.Profile != profile || !hud.TryGetDisplayRect(out rect))
-        {
-            var centreX = 0.5f + profile.RectOffsetX.Value * unitX;
-            var centreY = 0.5f + profile.RectOffsetY.Value * unitY;
-            var halfWidth = profile.RectWidth.Value * 0.5f * unitX;
-            var halfHeight = profile.RectHeight.Value * 0.5f * unitY;
+        return Inset(new Vector4(centreX - halfWidth, centreY - halfHeight, centreX + halfWidth, centreY + halfHeight), inset, aspect);
+    }
 
-            rect = new Vector4(centreX - halfWidth, centreY - halfHeight, centreX + halfWidth, centreY + halfHeight);
-        }
-
-        var inset = profile.RectInset.Value;
+    private static Vector4 Inset(Vector4 rect, float inset, float aspect)
+    {
+        var unitY = 1f / FusionThermalHud.CanvasHeight;
+        var unitX = unitY / Mathf.Max(aspect, 0.01f);
 
         return new Vector4(rect.x + inset * unitX, rect.y + inset * unitY, rect.z - inset * unitX, rect.w - inset * unitY);
     }

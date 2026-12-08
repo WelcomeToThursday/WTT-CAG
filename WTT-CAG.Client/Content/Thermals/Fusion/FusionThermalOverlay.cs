@@ -1,9 +1,10 @@
-﻿using System.Reflection;
+using System.Reflection;
 using BSG.CameraEffects;
 using UnityEngine;
 using UnityEngine.Rendering;
 using WTT_CAG.Client.Config;
 using WTT_CAG.Client.Core;
+using WTT_CAG.Client.Core.Thermal;
 
 namespace WTT_CAG.Client.Content.Thermals.Fusion;
 
@@ -89,9 +90,17 @@ public class FusionThermalOverlay : MonoBehaviour
             return;
         }
 
+        var pass = ThermalAssets.FusionCompositePass;
+
+        if (pass < 0)
+        {
+            LogStateOnce("Idle - FusionNVG composite pass unavailable.");
+            return;
+        }
+
         var target = ResolveTargetIdentifier();
 
-        _commandBuffer.Blit(Texture2D.blackTexture, target, OverlayMaterial);
+        _commandBuffer.Blit(Texture2D.blackTexture, target, OverlayMaterial, pass);
 
         LogStateOnce($"Compositing - event: AfterImageEffects ssaaTarget: {_usingSSAATarget} zoneRt: {FusionThermalZoneCamera.Instance?.ThermalTexture != null}");
     }

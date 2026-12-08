@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace WTT_CAG.Client.Core.Thermal;
 
@@ -8,6 +8,10 @@ public class ThermalDeviceProfile(string name, string templateId)
     public readonly string TemplateId = templateId;
 
     public readonly ThermalSetting<float> Fov = new();
+
+    // Field of view the sensor actually captures. 0 (default) = Fov. Wider captures more scene for the
+    // right-eye cue while the left keeps its logical Fov crop and zoom range, through separate mappings.
+    public readonly ThermalSetting<float> CaptureFov = new();
     public readonly ThermalSetting<int> Resolution = new();
     public readonly ThermalSetting<float> Zoom = new();
     public readonly ThermalSetting<bool> CullLayers = new();
@@ -100,6 +104,15 @@ public class ThermalDeviceProfile(string name, string templateId)
     public readonly ThermalSetting<Color> ColdColor = new();
     public readonly ThermalSetting<float> HeatFloor = new();
 
+    // The game's own heat curve (Hidden/ThermalVision pass 0): ramp position =
+    //   saturate(brightness x ColorCoef) x distance fade + MinTemp / 2 - RampShift / (1 - RampShift),
+    // looked up in the game's BlackHot palette and inverted, so 0 = cold and 1 = hot exactly as the
+    // T-7 decides. Defaults are the T-7's item values.
+    public readonly ThermalSetting<bool> GameCurve = new();
+    public readonly ThermalSetting<float> CalColorCoef = new();
+    public readonly ThermalSetting<float> CalMinTemp = new();
+    public readonly ThermalSetting<float> CalRampShift = new();
+
     // Automatic gain control: heat is stretched to the scene's own range before Heat Floor and the rest.
     public readonly ThermalSetting<bool> AutoGain = new();
     public readonly ThermalSetting<float> HeatGain = new();
@@ -109,6 +122,25 @@ public class ThermalDeviceProfile(string name, string templateId)
     public readonly ThermalSetting<float> TraceIntensity = new();
     public readonly ThermalSetting<float> OutlineIntensity = new();
     public readonly ThermalSetting<float> OutlineWidth = new();
+
+    // Contour (Outline / Edge Detect) shaping, FusionSensor only. Strokes fade from full at
+    // ContourFadeStart metres to ContourFadeMin at ContourFadeEnd; ContourContrastGain sets how fast a
+    // line reaches full brightness with local heat contrast.
+    public readonly ThermalSetting<float> ContourFadeStart = new();
+    public readonly ThermalSetting<float> ContourFadeEnd = new();
+    public readonly ThermalSetting<float> ContourFadeMin = new();
+    public readonly ThermalSetting<float> ContourContrastGain = new();
+
+    // Faint thermal cue in the other eye's tube (SkeetIR on the right PVS-14). Rectangle in HUD canvas
+    // units like the main rectangle; opacity is this ratio of the main zone's Opacity.
+    public readonly ThermalSetting<bool> RightCueEnabled = new();
+    public readonly ThermalSetting<float> RightCueOpacityRatio = new();
+    public readonly ThermalSetting<float> RightCueRectWidth = new();
+    public readonly ThermalSetting<float> RightCueRectHeight = new();
+    public readonly ThermalSetting<float> RightCueRectOffsetX = new();
+    public readonly ThermalSetting<float> RightCueRectOffsetY = new();
+    public readonly ThermalSetting<float> RightCueRectInset = new();
+    public readonly ThermalSetting<float> RightCueSoftness = new();
 
     private Texture? _resolvedOverlay;
     private string? _resolvedOverlayName;

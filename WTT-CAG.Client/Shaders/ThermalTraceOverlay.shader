@@ -7,6 +7,8 @@
 // Pass 0: Main render (EFT: Blit(tmp, rt, material, 0))
 // Pass 1: Unused passthrough
 // Pass 2: Pre-pass copy (EFT: Blit(rt, tmp, material, 2))
+// Pass 3: Auto gain sample (goggle zone camera only): faded heat into a small
+//         texture the C# side reads back to find the scene's heat range
 
 Shader "Thermals/ThermalTraceOverlay"
 {
@@ -50,6 +52,11 @@ Shader "Thermals/ThermalTraceOverlay"
         _ZoneNoiseTex           ("Goggle Noise Texture",   2D)           = "black" {}
         _ZoneNoiseIntensity     ("Goggle Noise Intensity", Float)        = 0
         _ZoneDepthFade          ("Goggle Distance Fade",   Float)        = 0
+
+        // Automatic gain control, set by the goggle zone camera from the scene's heat range.
+        _AgcOn                  ("Auto Gain",              Range(0,1))   = 0
+        _AgcLow                 ("Auto Gain Low",          Float)        = 0
+        _AgcHigh                ("Auto Gain High",         Float)        = 1
     }
 
     SubShader
@@ -108,6 +115,9 @@ Shader "Thermals/ThermalTraceOverlay"
             sampler2D   _ZoneNoiseTex;
             float       _ZoneNoiseIntensity;
             float       _ZoneDepthFade;
+            float       _AgcOn;
+            float       _AgcLow;
+            float       _AgcHigh;
             sampler2D_float _CameraDepthTexture;
 
             // The game's thermal fade: heat x exp(-metres x fade) ^ 0.25.
@@ -147,6 +157,11 @@ Shader "Thermals/ThermalTraceOverlay"
             float SampleHeatRaw(float2 uv)
             {
                 float lum = Luminance(tex2D(_MainTex, uv).rgb) * DistanceFade(uv);
+                // Auto gain: stretch the scene's own heat range to 0..1, as a real
+                // imager does, so the hottest thing in view reads as hot whatever
+                // its absolute value. Heat Floor then cuts a fraction of that range.
+                if (_AgcOn > 0.5)
+                    lum = saturate((lum - _AgcLow) / max(_AgcHigh - _AgcLow, 0.001));
                 // _HeatFloor removes the dark baseline so cold reads as 0.
                 return saturate((lum - _HeatFloor) / max(1.0 - _HeatFloor, 0.001));
             }
@@ -184,6 +199,40 @@ Shader "Thermals/ThermalTraceOverlay"
                 return saturate(length(float2(gx, gy)));
             }
 
+            // Smooth 0..1 "is this hot" mask from gained heat, using the same
+            // Trace Threshold / Softness as TRACE mode.
+            float HotMask(float h)
+            {
+                return smoothstep(_TraceThreshold - _TraceSoftness,
+                                  _TraceThreshold + _TraceSoftness, h);
+            }
+
+            // Sobel over the hot mask. Returns the edge strength and the
+            // hottest RAW heat among the 9 taps (for line brightness).
+            // Tap spacing never drops below one texel: below that the taps
+            // sample almost the same bilinear value and the gradient vanishes,
+            // which is what left thin settings with faint, broken outlines.
+            void HotMaskEdge(float2 uv, out float edge, out float peakRaw)
+            {
+                float2 t = _MainTex_TexelSize.xy * max(_OutlineWidth * 200.0, 1.0);
+                float2 o[9] = {
+                    float2(-t.x,  t.y), float2(0.0,  t.y), float2(t.x,  t.y),
+                    float2(-t.x,  0.0), float2(0.0,  0.0), float2(t.x,  0.0),
+                    float2(-t.x, -t.y), float2(0.0, -t.y), float2(t.x, -t.y) };
+                float m[9];
+                peakRaw = 0.0;
+                [unroll]
+                for (int k = 0; k < 9; k++)
+                {
+                    float raw = SampleHeatRaw(uv + o[k]);
+                    m[k]    = HotMask(saturate(pow(raw, _HeatPower) * _HeatGain));
+                    peakRaw = max(peakRaw, raw * m[k]);
+                }
+                float gx = -m[0] - 2.0*m[3] - m[6] + m[2] + 2.0*m[5] + m[8];
+                float gy = -m[0] - 2.0*m[1] - m[2] + m[6] + 2.0*m[7] + m[8];
+                edge = saturate(length(float2(gx, gy)));
+            }
+
             float4 frag(v2f i) : SV_Target
             {
                 float  heat         = SampleHeat(i.uv);
@@ -218,31 +267,33 @@ Shader "Thermals/ThermalTraceOverlay"
                     return float4(ApplyNoise(thermalColor.rgb * _TraceIntensity, i.uv), 1.0);
                 }
 
-                // ═══ OUTLINE (mode 2): green edges, see-through cold, no white ══
-                // Edges of hot objects → bright green. Cold areas → see-through
-                // scene. The hot INTERIOR (white-hot in _MainTex) is suppressed
-                // toward the cold see-through look so it doesn't shine white —
-                // we blend the interior back to a darkened scene, then paint the
-                // green edge on top.
+                // ═══ OUTLINE (mode 2): hot-coloured silhouettes on black ══════
+                // Edges come from the HOT MASK, not from raw luminance, so only
+                // the border between "hot" and "not hot" gets a line: cool
+                // objects with their own luminance detail (walls, foliage) don't
+                // draw edges, and both sides of a hot silhouette are caught, so
+                // a body is outlined all the way round.
+                //
+                // Brightness follows the hottest raw heat around the pixel
+                // (before Heat Gain, which saturates early), so a person draws a
+                // brighter line than a sun-warmed wall that just clears the
+                // threshold.
+                //
+                // Everything that isn't an edge is black. FusionNVG's Heat Only
+                // key then drops it and the night vision shows through. The old
+                // version passed the scene colour through here, which is what
+                // flooded the goggles with the colour world once Heat Floor or
+                // Heat Power pushed the hot mask to zero.
                 if (mode == 2)
                 {
-                    float edge      = SobelHeat(i.uv);
-                    float heatVal   = SampleHeat(i.uv);
-                    float hotRegion = smoothstep(
-                        _TraceThreshold - _TraceSoftness,
-                        _TraceThreshold + _TraceSoftness, heatVal);
-                    float outline   = saturate(edge * hotRegion * _OutlineIntensity);
+                    float outline, peakRaw;
+                    HotMaskEdge(i.uv, outline, peakRaw);
+                    outline = saturate(outline * _OutlineIntensity);
 
-                    float3 scene    = tex2D(_MainTex, i.uv).rgb;
-                    // Suppress the white-hot interior: where it's a hot region but
-                    // NOT an edge, fade the bright scene down so it doesn't shine
-                    // white. Cold areas (hotRegion≈0) keep the scene untouched.
-                    float  suppress = saturate(hotRegion - outline);
-                    float3 baseCol  = lerp(scene, scene * 0.15, suppress);
-
-                    float3 edgeCol  = ApplyNoise(_HotColor.rgb * _TraceIntensity, i.uv);
-                    float3 col      = lerp(baseCol, edgeCol, outline);
-                    return float4(col, 1.0);
+                    float  heatW   = lerp(0.2, 1.0, saturate(pow(peakRaw, _HeatPower)));
+                    float3 edgeCol = _HotColor.rgb * _TraceIntensity * heatW;
+                    // Noise on the line only: noise on black would key in as speckle.
+                    return float4(ApplyNoise(edgeCol, i.uv) * outline, 1.0);
                 }
 
                 // ═══ TRACE (mode 0): solid green on hot, SEE-THROUGH elsewhere ═══
@@ -344,6 +395,41 @@ Shader "Thermals/ThermalTraceOverlay"
                 float4 blur = (c * 4.0 + edges * 2.0 + corners) * 0.0625;
 
                 return _Bias > 0.0 ? _Bias * c - blur : max(c, -_Bias * blur);
+            }
+            ENDCG
+        }
+
+        // ── Pass 3: Auto gain sample ──────────────────────────────────────────
+        // Not used by EFT. The goggle zone camera blits the scene through this
+        // into a small float texture and reads it back to find the heat range.
+        // Same heat as pass 0 (luminance x distance fade), nothing else.
+        Pass
+        {
+            Name "AGC_SAMPLE_3"
+            Cull Off ZWrite Off ZTest Always
+            CGPROGRAM
+            #pragma vertex vert_p3
+            #pragma fragment frag_p3
+            #include "UnityCG.cginc"
+            sampler2D _MainTex;
+            sampler2D_float _CameraDepthTexture;
+            float     _ZoneSensorFx;
+            float     _ZoneDepthFade;
+            struct a3 { float4 v:POSITION; float2 uv:TEXCOORD0; };
+            struct v3 { float4 p:SV_POSITION; float2 uv:TEXCOORD0; };
+            v3 vert_p3(a3 i){v3 o;o.p=UnityObjectToClipPos(i.v);o.uv=i.uv;return o;}
+
+            float4 frag_p3(v3 i):SV_Target
+            {
+                float lum = Luminance(tex2D(_MainTex, i.uv).rgb);
+
+                if (_ZoneSensorFx > 0.5 && _ZoneDepthFade > 0.0)
+                {
+                    float metres = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, i.uv));
+                    lum *= sqrt(sqrt(saturate(exp(-metres * _ZoneDepthFade))));
+                }
+
+                return float4(lum, 0, 0, 1);
             }
             ENDCG
         }

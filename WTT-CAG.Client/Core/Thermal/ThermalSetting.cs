@@ -1,4 +1,4 @@
-﻿using BepInEx.Configuration;
+using BepInEx.Configuration;
 
 namespace WTT_CAG.Client.Core.Thermal;
 
@@ -11,8 +11,11 @@ public sealed class ThermalSetting<T>
 
     public T Value => _entry != null ? _entry.Value : Default;
 
-    public void Bind(ConfigFile cfg, string section, string key, string description, AcceptableValueBase? acceptableValues = null)
+    // tags: ConfigurationManager attributes (display order, advanced), passed through untouched.
+    public void Bind(ConfigFile cfg, string section, string key, string description, AcceptableValueBase? acceptableValues = null, object? tags = null)
     {
-        _entry = cfg.Bind(section, key, Default, new ConfigDescription(description, acceptableValues));
+        var info = tags == null ? new ConfigDescription(description, acceptableValues) : new ConfigDescription(description, acceptableValues, tags);
+
+        _entry = cfg.Bind(section, key, Default, info);
     }
 }
