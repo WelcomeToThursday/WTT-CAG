@@ -16,6 +16,7 @@ using WTT_CAG.Client.Core.Thermal;
 using WTT_CAG.Client.Patches.HelmetAccessoryPatches;
 using WTT_CAG.Client.Patches.NightVisionPatches;
 using WTT_CAG.Client.Patches.PlayerPatches;
+using WTT_CAG.Client.Patches.ThermalPatches;
 using WTT_CAG.Client.Patches.ThermalVisionPatches;
 
 namespace WTT_CAG.Client;
@@ -50,6 +51,9 @@ public class Plugin : BaseUnityPlugin
             EnablePatch(new SetMaterialPropertiesPatch());
             EnablePatch(new OnPreCullPatch());
             EnablePatch(new PlayerOnDeadPatch());
+            EnablePatch(new EmitBloodOnEnvironmentPatch());
+            EnablePatch(new EmitBleedingPatch());
+            EnablePatch(new PlayHitEffectPatch());
         }
 
         EnableHelmetAccessories();

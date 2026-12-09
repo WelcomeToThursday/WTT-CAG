@@ -82,6 +82,9 @@ public class ThermalConfigSection : IConfigSection
         heat.Bind(ThermalHeatLayer.ClothingWarmth, "Clothing Warmth", "How much of the body's heat clothing shows: 0 = ambient, 1 = as hot as skin.", new AcceptableValueRange<float>(0f, 1f));
         heat.Bind(ThermalHeatLayer.GearWarmth, "Gear Warmth", "The same for worn gear (vests, rigs, backpacks, helmets).", new AcceptableValueRange<float>(0f, 1f));
         heat.Bind(ThermalHeatLayer.BarrelCPerOverheat, "Barrel Heating", "Degrees C a barrel gains per 1% of the game's weapon overheat. 2.5 puts a barrel near 100 C after about one magazine.", new AcceptableValueRange<float>(0f, 10f));
+        heat.Bind(ThermalBloodHeat.Enabled, "Blood", "Fresh blood (on walls and floors, under bleeding players, and on wounds) reads warm and cools to ambient. Needs Enabled.");
+        heat.Bind(ThermalBloodHeat.CoolingTime, "Blood Cooling Time", "Seconds for spilled blood to lose about two thirds of its heat. Wounds on a body keep the body's own temperature instead.", new AcceptableValueRange<float>(5f, 600f));
+        heat.Bind(ThermalBloodHeat.Size, "Blood Size", "Scales the warm patch drawn for each blood mark.", new AcceptableValueRange<float>(0.25f, 3f));
         heat.Bind(ThermalHeatLayer.Range, "Range", "Metres. Warm objects farther away are left to the game's values.", new AcceptableValueRange<float>(25f, 1000f));
 
         // These settings only drive the Holosun sight; the goggles have their own per-goggle sections.

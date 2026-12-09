@@ -116,6 +116,9 @@ internal static class ThermalHeatLayer
             drawn++;
         }
 
+        // Fresh blood, on top: splatter, drips and wounds, each cooling on its own clock.
+        ThermalBloodHeat.Draw(buffer, camera, Planes, material!, rangeSq);
+
         if (drawn != _lastDrawn && (drawn == 0 || _lastDrawn <= 0))
         {
             CagLog.Debug($"[WTT-CAG] Heat layer: drawing {drawn} warm object(s) of {Entries.Count} known.");
@@ -155,11 +158,22 @@ internal static class ThermalHeatLayer
 
     // ── Finding warm objects ────────────────────────────────────────────────
 
+    private static GameWorld? _world;
+
     private static void Scan()
     {
         Entries.Clear();
 
-        var me = Singleton<GameWorld>.Instance?.MainPlayer;
+        // A new raid: blood from the last one isn't here.
+        var world = Singleton<GameWorld>.Instance;
+
+        if (world != _world)
+        {
+            _world = world;
+            ThermalBloodHeat.Clear();
+        }
+
+        var me = world?.MainPlayer;
         var myBody = me != null ? me.PlayerBody : null;
 
         foreach (var body in UnityEngine.Object.FindObjectsByType<PlayerBody>(FindObjectsSortMode.None))
