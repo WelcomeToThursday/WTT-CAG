@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -6,20 +8,24 @@ using Comfort.Common;
 using EFT;
 using UnityEngine;
 using WTT_CAG.Client.Content.Thermals.Fusion;
+using WTT_CAG.Client.Content.Thermals.Simulation;
 using WTT_CAG.Client.Core;
 
 namespace WTT_CAG.Client.Content.Thermals;
 
 // Debug: on the Heat Probe key, logs what the thermal camera is looking at and why it reads as it does.
+// Uses the goggles' sensor when it is on, otherwise the last camera the thermal model rendered (T-7,
+// thermal scope, Holosun).
 //
-//  1. The object under the crosshair: name, shader, the heat values the game feeds its material
-//     (_Temperature = min, max, factor; _HeatThermalFactor; HotObject's temperature in Celsius) and
-//     the thermal brightness the game's heat-aware shaders will write for it:
-//        brightness = clamp(max(surface red x factor, min x HeatThermalFactor), up to max)
-//     For a player: their body temperature and each worn item's values.
-//  2. Every warm object (HotObject) in the sensor's view within 200 m, nearest first.
-//  3. Once the next sensor sample arrives: the heat FusionSensor measured at the crosshair, on the
-//     same scale as Hot Threshold (centre of the sensor image = the crosshair).
+//  1. The thermal model's inputs (air, sun, sky, weather) and, once read back from the GPU, the
+//     temperatures it worked out: the display range, the spread over the view and the crosshair, in C.
+//  2. The object under the crosshair: name and shader. For a player, the temperatures the model
+//     draws them at. For reference, the game's own heat values for its material (_Temperature = min,
+//     max, factor; _HeatThermalFactor; HotObject C), which only matter with Thermal Simulation off:
+//        game brightness = clamp(max(surface red x factor, min x HeatThermalFactor), up to max)
+//  3. Every warm object (HotObject) in the sensor's view within 200 m, nearest first.
+//  4. Goggles: once the next sensor sample arrives, the heat FusionSensor measured at the crosshair,
+//     on the same scale as Hot Threshold (centre of the sensor image = the crosshair).
 internal static class ThermalHeatProbe
 {
     private const float MaxRange = 1000f;
@@ -38,11 +44,13 @@ internal static class ThermalHeatProbe
     public static void Probe()
     {
         var zone = FusionThermalZoneCamera.Instance;
-        var camera = zone ? zone!.SensorCamera : null;
+        var zoneCamera = zone && zone!.IsActive ? zone.SensorCamera : null;
+        var model = CagThermalCamera.Current;
+        var camera = zoneCamera ? zoneCamera : model ? model!.Camera : null;
 
         if (!camera)
         {
-            CagLog.Info("[WTT-CAG] Heat probe: no thermal camera - put on a thermal goggle with the thermal on.");
+            CagLog.Info("[WTT-CAG] Heat probe: no thermal camera - turn on a thermal device (goggles, T-7 or a thermal scope) first.");
             return;
         }
 
@@ -51,8 +59,15 @@ internal static class ThermalHeatProbe
         var ray = new Ray(origin, camera.transform.forward);
         var me = Singleton<GameWorld>.Instance?.MainPlayer;
 
-        log.AppendLine("[WTT-CAG] ===== Heat probe =====");
-        log.AppendLine($"Sensor render: {zone.LastRenderingPath}, _ThermalVisionOn = {zone.LastThermalVisionOn:F0} (must be 1 for bodies and barrels to draw as heat; Deferred is what ThermalVision expects)");
+        log.AppendLine($"[WTT-CAG] ===== Heat probe ({camera.name}) =====");
+        log.AppendLine(ThermalWorld.Active
+            ? $"Thermal model: on, {ThermalHeatLayer.ScanSummary}. Its temperatures follow in a separate entry."
+            : "Thermal model: off (F12 > Thermal > Thermal Simulation, or the bundle lacks its shaders) - the game's own thermal.");
+
+        if (zoneCamera)
+        {
+            log.AppendLine($"Goggle sensor render: {zone!.LastRenderingPath}, _ThermalVisionOn = {zone.LastThermalVisionOn:F0} (0 with the thermal model, 1 with the game's thermal)");
+        }
 
         Pending.Clear();
         Pending.Add(("crosshair: " + DescribeCrosshair(log, ray, me), new Vector2(0.5f, 0.5f)));
@@ -60,9 +75,19 @@ internal static class ThermalHeatProbe
 
         CagLog.Info(log.ToString().TrimEnd());
 
+        var modelCamera = camera.GetComponent<CagThermalCamera>();
+
+        if (ThermalWorld.Active && modelCamera) { modelCamera!.RequestProbe(text => CagLog.Info(text)); }
+
+        if (!zoneCamera)
+        {
+            Pending.Clear();
+            return;
+        }
+
         if (!zone!.RequestProbeSample())
         {
-            CagLog.Info("[WTT-CAG] Heat probe: the sensor can't be sampled right now (no sample buffer).");
+            CagLog.Info("[WTT-CAG] Heat probe: the goggle sensor can't be sampled right now (no sample buffer).");
             Pending.Clear();
         }
     }
@@ -121,7 +146,7 @@ internal static class ThermalHeatProbe
     private static string DescribeCrosshair(StringBuilder log, Ray ray, Player? me)
     {
         var hits = Physics.RaycastAll(ray, MaxRange, ~0, QueryTriggerInteraction.Ignore);
-        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
         foreach (var hit in hits)
         {
@@ -135,10 +160,20 @@ internal static class ThermalHeatProbe
                 return $"{player.Profile?.Nickname ?? player.name}, {hit.distance:F0} m";
             }
 
-            var renderers = RenderersFor(hit.collider);
             var name = hit.collider.transform.root.name;
 
             log.AppendLine($"Crosshair: '{name}' / '{hit.collider.name}' at {hit.distance:F1} m");
+
+            // Unity terrain has no Renderer: its material lives on the Terrain component. The terrain
+            // types sit in Unity modules this project doesn't reference, so they're read by name.
+            if (hit.collider.GetType().Name == "TerrainCollider")
+            {
+                log.AppendLine("  " + DescribeTerrain(hit.collider.GetComponent("Terrain")));
+
+                return $"terrain, {hit.distance:F0} m";
+            }
+
+            var renderers = RenderersFor(hit.collider);
 
             if (renderers.Count == 0) { log.AppendLine("  (no renderer found on this collider)"); }
 
@@ -158,6 +193,16 @@ internal static class ThermalHeatProbe
         var body = player.PlayerBody;
 
         if (body == null) { log.AppendLine("  (no PlayerBody)"); return; }
+
+        HotObject? torso = null;
+
+        if (body.BodySkins.TryGetValue(EBodyModelPart.Body, out var torsoSkin) && torsoSkin && torsoSkin._lods is { Length: > 0 } && torsoSkin._lods[0])
+        {
+            torso = torsoSkin._lods[0].GetComponent<HotObject>();
+        }
+
+        log.AppendLine("  Thermal model draws them at: " + ThermalHeatLayer.DescribeBody(torso));
+        log.AppendLine("  Game values (only used with Thermal Simulation off):");
 
         // Skin parts carry the body temperature (HotObject); worn items have their own materials.
         foreach (var pair in body.BodySkins)
@@ -242,6 +287,23 @@ internal static class ThermalHeatProbe
     }
 
     // ── Shared ──────────────────────────────────────────────────────────────
+
+    // The terrain's material and shader, read by reflection (UnityEngine.TerrainModule isn't referenced).
+    private static string DescribeTerrain(Component? terrain)
+    {
+        if (!terrain) { return "Terrain: no Terrain component found"; }
+
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
+        var type = terrain!.GetType();
+        var material = type.GetProperty("materialTemplate", flags)?.GetValue(terrain) as Material;
+        var data = type.GetProperty("terrainData", flags)?.GetValue(terrain);
+        var layers = data?.GetType().GetProperty("terrainLayers", flags)?.GetValue(data) as Array;
+        var layerCount = layers?.Length ?? 0;
+
+        return material
+            ? $"Terrain '{terrain.name}': material '{material!.name}' [{material.shader.name}], {layerCount} texture layer(s)"
+            : $"Terrain '{terrain.name}': no material template (Unity's built-in terrain shader), {layerCount} texture layer(s)";
+    }
 
     // The values the heat-aware shaders read, from the renderer's property block (where HotObject
     // writes them) or else its material, and the thermal brightness range they produce.

@@ -4,6 +4,7 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.Rendering;
 using WTT_CAG.Client.Config;
+using WTT_CAG.Client.Content.Thermals.Simulation;
 using WTT_CAG.Client.Core.Thermal;
 using WTT_CAG.Client.Core;
 using WTT_CAG.Client.Patches.ThermalVisionPatches;
@@ -52,13 +53,15 @@ public class FusionThermalZoneCamera : MonoBehaviour
     // ── Automatic gain control ──────────────────────────────────────────────
     // A real thermal imager stretches the scene's own temperature range across its display.
     //
-    // WHAT is metered: the scalar heat the display pass consumes - distance-faded luminance of the
-    // thermal GBuffer copy - before AGC, palette, contours and the temporal effects.
+    // WHAT is metered: the scalar heat the display pass consumes - the thermal model's grey heat image
+    // (or, with Thermal Simulation off, the game's GBuffer copy) - before AGC, palette, contours and
+    // the temporal effects.
     //
-    // WHEN: ThermalVision copies GBuffer0 to the camera target at BeforeForwardAlpha, then at
-    // AfterForwardAlpha its own buffer overwrites that target with the displayed image. The sample
-    // buffer is therefore moved AHEAD of ThermalVision's buffer on AfterForwardAlpha (same event, earlier
-    // in the list). Sampling after it, as before, metered the display output and fed AGC back into itself.
+    // WHEN: the heat image is in the camera target at the start of AfterForwardAlpha (the thermal
+    // model's buffer goes first on that event), then ThermalVision's own buffer overwrites it with the
+    // displayed image. The sample buffer therefore sits AHEAD of ThermalVision's buffer on
+    // AfterForwardAlpha and behind the model's. Sampling after ThermalVision metered the display
+    // output and fed AGC back into itself.
     //
     // HOW OFTEN: only while Auto Gain is on, at most AgcUpdateInterval apart, one readback in flight.
     // Bounds start neutral (0..1, identical to AGC off) and ramp; empty or stale samples keep the last
@@ -288,7 +291,6 @@ public class FusionThermalZoneCamera : MonoBehaviour
 
         RegisterSensorMaterial();
         BuildAutoGain();
-        BuildHeatLayer();
 
         _thermalVision.On = true;
 
@@ -351,39 +353,6 @@ public class FusionThermalZoneCamera : MonoBehaviour
         ReseedAutoGain();
 
         CagLog.Info($"[WTT-CAG] Auto gain sampling at {_agcRt!.width}x{_agcRt.height}, pass {_agcPass}, ahead of {existing.Length} ThermalVision buffer(s).");
-    }
-
-    // The goggle heat model draws first on AfterForwardAlpha - right after the game's thermal image is
-    // in place and before the auto gain sample and ThermalVision's palette pass - so both see it.
-    private CommandBuffer? _heatBuffer;
-
-    private void BuildHeatLayer()
-    {
-        if (!ThermalHeatLayer.Available) { return; }
-
-        _heatBuffer = new CommandBuffer { name = "CAG goggle heat model" };
-
-        var existing = _thermalCamera!.GetCommandBuffers(AgcCameraEvent);
-
-        _thermalCamera.RemoveCommandBuffers(AgcCameraEvent);
-        _thermalCamera.AddCommandBuffer(AgcCameraEvent, _heatBuffer);
-
-        foreach (var buffer in existing)
-        {
-            _thermalCamera.AddCommandBuffer(AgcCameraEvent, buffer);
-        }
-
-        CagLog.Info($"[WTT-CAG] Goggle heat model on, ahead of {existing.Length} buffer(s).");
-    }
-
-    private void ReleaseHeatLayer()
-    {
-        if (_heatBuffer == null) { return; }
-
-        if (_thermalCamera) { _thermalCamera!.RemoveCommandBuffer(AgcCameraEvent, _heatBuffer); }
-
-        _heatBuffer.Release();
-        _heatBuffer = null;
     }
 
     private void AllocateAutoGainTexture()
@@ -774,13 +743,16 @@ public class FusionThermalZoneCamera : MonoBehaviour
         _sensorMaterial!.SetFloat(ZoneSensorFxID, 1f);
         _sensorMaterial.SetTexture(ZoneNoiseTexID, noiseTexture);
         _sensorMaterial.SetFloat(ZoneNoiseIntensityID, profile.FxNoise.Value && noiseTexture ? profile.NoiseIntensity.Value : 0f);
-        _sensorMaterial.SetFloat(ZoneDepthFadeID, profile.DistanceFade.Value);
+        // The thermal model fades distant heat into the air itself; the goggle's own fade would do it twice.
+        var distanceFade = ThermalWorld.Active ? 0f : profile.DistanceFade.Value;
+
+        _sensorMaterial.SetFloat(ZoneDepthFadeID, distanceFade);
 
         // The sample pass reads the same distance fade, so the range matches what the display uses.
         if (_agcMaterial)
         {
             _agcMaterial!.SetFloat(ZoneSensorFxID, 1f);
-            _agcMaterial.SetFloat(ZoneDepthFadeID, profile.DistanceFade.Value);
+            _agcMaterial.SetFloat(ZoneDepthFadeID, distanceFade);
         }
 
         // Neutral bounds equal AGC off, so this can be on from the first frame and ramp.
@@ -972,13 +944,11 @@ public class FusionThermalZoneCamera : MonoBehaviour
         var hostHeight = _hostCamera ? Mathf.Max(_hostCamera!.pixelHeight, 1) : Screen.height;
         QualitySettings.lodBias = _savedLodBias * Mathf.Clamp((float)_rtHeight / hostHeight, MinLodBiasFactor, 1f);
 
-        if (_heatBuffer != null) { ThermalHeatLayer.Fill(_heatBuffer, _thermalCamera!); }
-
         PrepareAutoGainSample();
     }
 
     // For the heat probe: what the sensor's render actually ran with. ThermalVision.OnPreCull has run
-    // by now, so this is the value the scene's heat-aware shaders see.
+    // by now, so this is the value the scene's heat-aware shaders see (0 with the thermal model on).
     public float LastThermalVisionOn { get; private set; } = -1f;
     public RenderingPath LastRenderingPath { get; private set; }
     private static readonly int ThermalVisionOnId = Shader.PropertyToID("_ThermalVisionOn");
@@ -1029,7 +999,6 @@ public class FusionThermalZoneCamera : MonoBehaviour
         }
 
         ReleaseAutoGain();
-        ReleaseHeatLayer();
         ReleaseRenderTexture();
         Shader.SetGlobalTexture(ThermalRtID, Texture2D.blackTexture);
 

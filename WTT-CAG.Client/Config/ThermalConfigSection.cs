@@ -3,6 +3,7 @@ using UnityEngine;
 using BepInEx.Configuration;
 using WTT_CAG.Client.Content.Thermals;
 using WTT_CAG.Client.Content.Thermals.Fusion;
+using WTT_CAG.Client.Content.Thermals.Simulation;
 using WTT_CAG.Client.Core;
 using WTT_CAG.Client.Core.Thermal;
 
@@ -53,8 +54,13 @@ public class ThermalConfigSection : IConfigSection
 
     public void Init(ConfigFile cfg)
     {
-        // Release F12: this, plus the mode and zoom keys (KeyboardConfigSection), all in one section.
-        DisableThermalOverlays = new SectionBinder(cfg, ConfigSections.Thermal).Entry("Disable Thermal Overlays", false, "Turn off the thermal overlay and HUD on the fusion night vision goggles, leaving plain night vision.");
+        // Release F12: these, plus the mode and zoom keys (KeyboardConfigSection), all in one section.
+        var release = new SectionBinder(cfg, ConfigSections.Thermal);
+
+        DisableThermalOverlays = release.Entry("Disable Thermal Overlays", false, "Turn off the thermal overlay and HUD on the fusion night vision goggles, leaving plain night vision.");
+        ThermalWorld.Enabled = release.Entry("Thermal Simulation", true, "Every thermal device (T-7, thermal scopes, Holosun, the goggles) shows temperatures worked out by this mod: sun and shade, sky, weather, distance, bodies, gear, hot barrels and blood. Off: the game's own thermal image.");
+        ThermalWorld.SunShadows = release.Entry("Thermal Sun Shadows", true, "Shaded ground and walls read cooler than sunlit ones. Costs a shadow render on each thermal camera (the goggles' sensor, the T-7, thermal scopes).");
+        ThermalWorld.ShadowDistance = release.Entry("Thermal Shadow Distance", 80f, "Metres. How far the thermal sun shadows reach. Shorter is cheaper.", new AcceptableValueRange<float>(20f, 300f));
 
         ThermalDeviceProfiles.Init();
 
@@ -74,18 +80,42 @@ public class ThermalConfigSection : IConfigSection
         DiagSkipThermalCamera = general.Entry("Diagnostics: Skip Thermal Camera", false, "Do not build the thermal camera. The overlay will have no thermal image." + note, advanced: true);
         DiagSkipThermalCameraExtras = general.Entry("Diagnostics: Skip Thermal Camera Extras", false, "Build the thermal camera without the VolumetricLightRenderer and ChromaticAberration it normally gets. The thermal camera may fail to build; the log will say." + note, advanced: true);
 
-        // The goggles' own heat model (all goggles).
+        // The thermal model (all devices). Needs Thermal Simulation on.
         var heat = new SectionBinder(cfg, ConfigSections.DebugHeatModel);
 
-        heat.Bind(ThermalHeatLayer.Enabled, "Enabled", "Goggles: draw bodies, worn gear and weapon barrels at temperatures this mod works out, instead of relying on the game's colour-based values (and on whichever material shaders are installed). Off: the game's values only.");
-        heat.Bind(ThermalHeatLayer.AmbientC, "Ambient Temperature", "Degrees C that reads as no heat. Skin at 37 C reads 0.9, anything at 60 C or more reads 1.", new AcceptableValueRange<float>(-20f, 35f));
-        heat.Bind(ThermalHeatLayer.ClothingWarmth, "Clothing Warmth", "How much of the body's heat clothing shows: 0 = ambient, 1 = as hot as skin.", new AcceptableValueRange<float>(0f, 1f));
+        // Environment.
+        heat.Bind(ThermalWorld.AirTemperature, "Air Temperature", "Degrees C, the day's mean air temperature. Used when the game's weather has no temperature of its own (the log says which).", new AcceptableValueRange<float>(-30f, 45f));
+        heat.Bind(ThermalWorld.DiurnalSwing, "Day/Night Swing", "Degrees C between the coolest air (dawn) and the warmest (mid-afternoon), with Air Temperature as the middle. Halved under full cloud.", new AcceptableValueRange<float>(0f, 20f));
+        heat.Bind(ThermalWorld.SolarHeating, "Solar Heating", "Degrees C a black surface facing a clear midday sun rises above the air. Paler surfaces absorb less.", new AcceptableValueRange<float>(0f, 50f));
+        heat.Bind(ThermalWorld.StoredHeat, "Stored Heat", "Degrees C a black surface still holds after a full day of sun. Keeps roads and walls warm into the night.", new AcceptableValueRange<float>(0f, 30f));
+        heat.Bind(ThermalWorld.StoredHeatHours, "Stored Heat Hours", "Game hours for stored heat to build up and fade.", new AcceptableValueRange<float>(0.5f, 12f));
+        heat.Bind(ThermalWorld.SkyCooling, "Sky Cooling", "Degrees C a surface facing a clear sky drops below the air (strongest on clear nights).", new AcceptableValueRange<float>(0f, 15f));
+        heat.Bind(ThermalWorld.MaterialEmissivity, "Metal Reflections", "Bare metal emits little heat and mirrors its surroundings (cold sky above, air below). Off: everything is treated as matte.");
+        heat.Bind(ThermalWorld.ClearAirExtinction, "Clear Air Extinction", "Per km. How fast clear air pulls distant temperatures towards the air temperature.", new AcceptableValueRange<float>(0f, 2f));
+        heat.Bind(ThermalWorld.FogExtinction, "Fog Extinction", "Per km, added at full fog.", new AcceptableValueRange<float>(0f, 30f));
+        heat.Bind(ThermalWorld.FullFog, "Full Fog Value", "The game's weather fog value that counts as full fog (the heat probe logs the current value).", new AcceptableValueRange<float>(0.005f, 1f), advanced: true);
+        heat.Bind(ThermalWorld.RainExtinction, "Rain Extinction", "Per km, added in heavy rain.", new AcceptableValueRange<float>(0f, 10f));
+
+        // Display range (auto gain).
+        heat.Bind(ThermalWorld.ImagerSigmaBelow, "Imager Range Below", "T-7 and thermal scopes: how far below the view's average temperature the cold end of the display sits, in standard deviations of the view.", new AcceptableValueRange<float>(0f, 5f));
+        heat.Bind(ThermalWorld.ImagerSigmaAbove, "Imager Range Above", "T-7 and thermal scopes: how far above the average the hot end sits.", new AcceptableValueRange<float>(0.5f, 10f));
+        heat.Bind(ThermalWorld.ImagerMinSpan, "Imager Minimum Span", "Degrees C. The display never stretches a narrower range than this, so a flat scene doesn't turn into noise.", new AcceptableValueRange<float>(1f, 60f));
+        heat.Bind(ThermalWorld.FusedSigmaBelow, "Fused Range Below", "Goggles and Holosun: the same, kept low so the background stays near the bottom where the trace and heat-key thresholds expect it.", new AcceptableValueRange<float>(0f, 5f));
+        heat.Bind(ThermalWorld.FusedSigmaAbove, "Fused Range Above", "Goggles and Holosun: how far above the average the hot end sits.", new AcceptableValueRange<float>(0.5f, 10f));
+        heat.Bind(ThermalWorld.FusedMinSpan, "Fused Minimum Span", "Degrees C. Goggles and Holosun.", new AcceptableValueRange<float>(1f, 60f));
+        heat.Bind(ThermalWorld.GainSeconds, "Auto Gain Speed", "Seconds for the display range to settle after the view changes.", new AcceptableValueRange<float>(0.1f, 5f));
+        heat.Bind(ThermalWorld.SkyGainWeight, "Sky Weight", "How much sky counts towards the display range: 0 = ignored, 1 = like ground.", new AcceptableValueRange<float>(0f, 1f), advanced: true);
+        heat.Bind(ThermalWorld.FixedRange, "Fixed Range", "Debug: no auto gain; the display runs from 5 C under the air temperature to 25 C over it.", advanced: true);
+
+        // Warm objects.
+        heat.Bind(ThermalHeatLayer.Enabled, "Bodies and Gear", "Draw bodies, worn gear, weapon barrels and other warm objects at the temperatures below. Off: they read as plain surfaces.");
+        heat.Bind(ThermalHeatLayer.ClothingWarmth, "Clothing Warmth", "How much of the body's heat clothing shows: 0 = air temperature, 1 = as hot as skin.", new AcceptableValueRange<float>(0f, 1f));
         heat.Bind(ThermalHeatLayer.GearWarmth, "Gear Warmth", "The same for worn gear (vests, rigs, backpacks, helmets).", new AcceptableValueRange<float>(0f, 1f));
         heat.Bind(ThermalHeatLayer.BarrelCPerOverheat, "Barrel Heating", "Degrees C a barrel gains per 1% of the game's weapon overheat. 2.5 puts a barrel near 100 C after about one magazine.", new AcceptableValueRange<float>(0f, 10f));
-        heat.Bind(ThermalBloodHeat.Enabled, "Blood", "Fresh blood (on walls and floors, under bleeding players, and on wounds) reads warm and cools to ambient. Needs Enabled.");
+        heat.Bind(ThermalBloodHeat.Enabled, "Blood", "Fresh blood (on walls and floors, under bleeding players, and on wounds) reads warm and cools to the air temperature.");
         heat.Bind(ThermalBloodHeat.CoolingTime, "Blood Cooling Time", "Seconds for spilled blood to lose about two thirds of its heat. Wounds on a body keep the body's own temperature instead.", new AcceptableValueRange<float>(5f, 600f));
         heat.Bind(ThermalBloodHeat.Size, "Blood Size", "Scales the warm patch drawn for each blood mark.", new AcceptableValueRange<float>(0.25f, 3f));
-        heat.Bind(ThermalHeatLayer.Range, "Range", "Metres. Warm objects farther away are left to the game's values.", new AcceptableValueRange<float>(25f, 1000f));
+        heat.Bind(ThermalHeatLayer.Range, "Range", "Metres. Warm objects farther away read as plain surfaces.", new AcceptableValueRange<float>(25f, 1500f));
 
         // These settings only drive the Holosun sight; the goggles have their own per-goggle sections.
         var holosun = new SectionBinder(cfg, ConfigSections.DebugHolosun);

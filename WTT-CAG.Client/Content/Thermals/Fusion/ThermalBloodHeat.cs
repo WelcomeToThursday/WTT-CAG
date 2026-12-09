@@ -3,13 +3,15 @@ using EFT;
 using EFT.Visual;
 using UnityEngine;
 using UnityEngine.Rendering;
+using WTT_CAG.Client.Content.Thermals.Simulation;
 using WTT_CAG.Client.Core.Thermal;
 
 namespace WTT_CAG.Client.Content.Thermals.Fusion;
 
-// Fresh blood for the goggle heat model. The game draws blood by colour (dark red), so in thermal it
-// reads near scenery. Here each blood mark is recorded when the game makes it and drawn as a warm
-// splat (HeatLayer pass 1) that cools to ambient, the way a thin film of blood does.
+// Fresh blood for the thermal model. The game draws blood by colour (dark red), which says nothing
+// about its temperature. Here each blood mark is recorded when the game makes it and drawn into the
+// temperature image (HeatLayer pass 1, degrees C) as a splat that cools to the air temperature, the
+// way a thin film of blood does.
 //
 //   Splatter  blood thrown onto walls and floors behind a target (Effects.EmitBloodOnEnvironment)
 //   Drips     blood under a bleeding player (Effects.EmitBleeding)
@@ -18,7 +20,7 @@ namespace WTT_CAG.Client.Content.Thermals.Fusion;
 internal static class ThermalBloodHeat
 {
     private const float FreshBloodC = 36f;   // a little under core: it cools in flight
-    private const float GoneHeat = 0.01f;
+    private const float GoneC = 0.3f;        // this close to the air: gone
 
     private const int MaxMarks = 160;
     private const int MaxWoundsPerPlayer = 6;
@@ -110,7 +112,7 @@ internal static class ThermalBloodHeat
         return skin._lods is { Length: > 0 } && skin._lods[0] ? skin._lods[0].GetComponent<HotObject>() : null;
     }
 
-    // ── Drawing (from ThermalHeatLayer.Fill) ────────────────────────────────
+    // ── Drawing (from ThermalHeatLayer.Draw) ────────────────────────────────
 
     public static void Draw(CommandBuffer buffer, Camera camera, Plane[] planes, Material material, float rangeSq)
     {
@@ -118,7 +120,7 @@ internal static class ThermalBloodHeat
 
         var mesh = Quad();
         var now = UnityEngine.Time.time;
-        var ambient = ThermalHeatLayer.AmbientC.Value;
+        var air = ThermalWorld.AirC;
         var tau = Mathf.Max(CoolingTime.Value, 1f);
         var size = Size.Value;
         var eye = camera.transform.position;
@@ -147,14 +149,12 @@ internal static class ThermalBloodHeat
             }
             else
             {
-                celsius = ambient + (FreshBloodC - ambient) * Mathf.Exp(-age / tau);
+                celsius = air + (FreshBloodC - air) * Mathf.Exp(-age / tau);
                 position = mark.Position + mark.Normal * 0.02f;
                 rotation = Quaternion.LookRotation(mark.Normal);
             }
 
-            var heat = ThermalHeatLayer.HeatForCelsius(celsius, ambient);
-
-            if (heat < GoneHeat)
+            if (Mathf.Abs(celsius - air) < GoneC)
             {
                 if (mark.Kind != Kind.Wound) { Marks.RemoveAt(i); }
                 continue;
@@ -166,7 +166,7 @@ internal static class ThermalBloodHeat
 
             if (!GeometryUtility.TestPlanesAABB(planes, new Bounds(position, Vector3.one * (radius * 2f)))) { continue; }
 
-            buffer.SetGlobalFloat(HeatId, heat);
+            buffer.SetGlobalFloat(HeatId, celsius);
             buffer.SetGlobalFloat(SeedId, mark.Seed);
             buffer.DrawMesh(mesh, Matrix4x4.TRS(position, rotation, Vector3.one * (radius * 2f)), material, 0, 1);
         }

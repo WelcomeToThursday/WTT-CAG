@@ -11,10 +11,18 @@ public static class ThermalAssets
     private const string FusionShaderName = "FusionNVG";
     private const string SensorShaderName = "FusionSensor";
     private const string HeatLayerShaderName = "HeatLayer";
+    private const string SceneShaderName = "ThermalScene";
 
-    // The goggles' own heat model (ThermalHeatLayer). Null with an older bundle: the goggles then use
-    // the game's heat values only, as before.
+    // The thermal model (ThermalWorld / CagThermalCamera). Warm objects (ThermalHeatLayer) need
+    // HeatLayer; the scene itself needs ThermalScene. Without both, every device keeps the game's thermal.
     public static Material? HeatLayerMaterial { get; private set; }
+
+    public static Material? SceneMaterial { get; private set; }
+
+    public static bool SceneReady => SceneMaterial && HeatLayerMaterial;
+
+    // CagThermalCamera blits these by index.
+    private static readonly string[] ScenePasses = ["SCENE_HEAT", "STATS", "AGC", "ENCODE"];
 
     public static Material? TraceMaterial { get; private set; }
 
@@ -96,6 +104,11 @@ public static class ThermalAssets
         SensorAgcPass = SensorMaterial ? 3 : -1;
         CoverageSupported = SensorMaterial && FusionMaterial && HasAll(FusionMaterial!, FusionCoverageProperties);
         HeatLayerMaterial = BuildHeatLayerMaterial(bundle);
+        SceneMaterial = BuildSceneMaterial(bundle);
+
+        CagLog.Info(SceneReady
+            ? "[WTT-CAG] Thermal model ready: every thermal device uses this mod's heat model (F12 > Thermal > Thermal Simulation)."
+            : "[WTT-CAG] Thermal model unavailable - every thermal device uses the game's own thermal. Rebuild the bundle with ThermalScene and HeatLayer.");
 
         if (SensorMaterial && FusionMaterial && !CoverageSupported)
         {
@@ -111,18 +124,67 @@ public static class ThermalAssets
 
         if (!shader)
         {
-            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{HeatLayerShaderName}' not in the bundle - the goggles use the game's heat values only. Rebuild the bundle for the goggle heat model.");
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{HeatLayerShaderName}' not in the bundle - the thermal model is off. Rebuild the bundle.");
             return null;
         }
 
         if (!shader!.isSupported)
         {
-            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{shader.name}' is not supported on this GPU - the goggles use the game's heat values only.");
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{shader.name}' is not supported on this GPU - the thermal model is off.");
             return null;
         }
 
-        CagLog.Info($"[WTT-CAG] Loaded shader '{shader.name}' (goggle heat model).");
-        return new Material(shader) { name = "HeatLayerMat_Runtime", hideFlags = HideFlags.DontSave };
+        var material = new Material(shader) { name = "HeatLayerMat_Runtime", hideFlags = HideFlags.DontSave };
+
+        if (material.passCount < 2)
+        {
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{shader.name}' in the bundle is out of date ({material.passCount} pass) - the thermal model is off. Rebuild the bundle.");
+            UnityEngine.Object.Destroy(material);
+            return null;
+        }
+
+        CagLog.Info($"[WTT-CAG] Loaded shader '{shader.name}' (warm objects).");
+        return material;
+    }
+
+    private static Material? BuildSceneMaterial(AssetBundle bundle)
+    {
+        var shader = LoadByName<Shader>(bundle, SceneShaderName);
+
+        if (!shader)
+        {
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{SceneShaderName}' not in the bundle - the thermal model is off. Rebuild the bundle.");
+            return null;
+        }
+
+        if (!shader!.isSupported)
+        {
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{shader.name}' is not supported on this GPU - the thermal model is off.");
+            return null;
+        }
+
+        foreach (var format in new[] { RenderTextureFormat.RHalf, RenderTextureFormat.ARGBFloat })
+        {
+            if (!SystemInfo.SupportsRenderTextureFormat(format))
+            {
+                Plugin.logger!.LogWarning($"[WTT-CAG] This GPU can't render to {format} - the thermal model is off.");
+                return null;
+            }
+        }
+
+        var material = new Material(shader) { name = "ThermalSceneMat_Runtime", hideFlags = HideFlags.DontSave };
+
+        for (var i = 0; i < ScenePasses.Length; i++)
+        {
+            if (material.FindPass(ScenePasses[i]) == i) { continue; }
+
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{shader.name}' in the bundle is out of date (pass '{ScenePasses[i]}' is not at index {i}) - the thermal model is off. Rebuild the bundle.");
+            UnityEngine.Object.Destroy(material);
+            return null;
+        }
+
+        CagLog.Info($"[WTT-CAG] Loaded shader '{shader.name}' (thermal scene model).");
+        return material;
     }
 
     private static bool HasAll(Material material, string[] properties)
@@ -231,4 +293,4 @@ public static class ThermalAssets
 
         return material;
     }
-}
+}

@@ -5,43 +5,43 @@ using EFT.InventoryLogic;
 using EFT.Visual;
 using UnityEngine;
 using UnityEngine.Rendering;
-using WTT_CAG.Client.Config;
+using WTT_CAG.Client.Content.Thermals.Simulation;
 using WTT_CAG.Client.Core;
 using WTT_CAG.Client.Core.Thermal;
 
 namespace WTT_CAG.Client.Content.Thermals.Fusion;
 
-// The goggles' own heat model. After the game renders its thermal image, the goggle's thermal camera
-// redraws warm objects into it with HeatLayer.shader at temperatures worked out here:
+// Warm objects for the thermal model, drawn into its temperature image (degrees C) by every thermal
+// camera with HeatLayer.shader:
 //
-//   skin (head, hands)       the body temperature the game keeps on each player (HotObject, °C);
+//   skin (head, hands)       the body temperature the game keeps on each player (HotObject, C);
 //                            corpses cool through CorpseCooling
-//   clothing (body, legs)    between ambient and skin, by Clothing Warmth
-//   worn gear                between ambient and skin, by Gear Warmth
-//   weapon barrels and other parts the game marks warm: ambient plus the weapon's overheat
+//   clothing (body, legs)    between air and skin, by Clothing Warmth
+//   worn gear                between air and skin, by Gear Warmth
+//   weapon parts             air plus the weapon's overheat (the game's own value rises only ~4.5 C)
+//   anything else warm       the temperature the game gives it
 //
-// The game's own value only depends on texture colour (red x a factor), gives worn gear no heat, and
-// raises a barrel by about 4.5 °C at 100% overheat, so none of those read reliably. This layer can
-// only raise a pixel (BlendOp Max) and is depth-tested against the scene, so walls still hide people.
+// Every LOD is listed and only the ones being rendered this frame are drawn, so the drawn mesh is the
+// one in the depth buffer. Each fragment is depth-tested against the scene, so walls still hide people.
+// BlendOp Max: the scene model wins where it is warmer (dark clothing in strong sun).
 //
-// Cost: a scan for players and warm parts every ScanInterval seconds, then each sensor frame one
-// unlit redraw of the visible warm meshes inside Range, at the sensor's resolution.
+// Cost: a scan for players and warm parts every ScanInterval seconds, then per thermal frame one unlit
+// redraw of the visible warm meshes inside Range.
 internal static class ThermalHeatLayer
 {
     private const float ScanInterval = 2f;
 
-    // The game stores weapon heat as 30 °C + overheat% x 10/220 (HotObject.ConvertHeat2Celsio).
+    // The game stores weapon heat as 30 C + overheat% x 10/220 (HotObject.ConvertHeat2Celsio).
     private const float GameWeaponBaseC = 30f;
     private const float GameOverheatPerC = 22f;
+    private const float MaxWarmC = 500f;
 
-    // Skin at body temperature draws at SkinHeat; anything hotter climbs to 1 by HotC.
-    private const float BodyC = 37f;
-    private const float SkinHeat = 0.9f;
-    private const float HotC = 60f;
+    // Less than this above the air: nothing to add to what the scene model already shows.
+    private const float MinExcessC = 0.3f;
 
     private static readonly int HeatId = Shader.PropertyToID("_WttHeat");
 
-    private enum Kind { Skin, Clothing, Gear, Metal }
+    private enum Kind { Skin, Clothing, Gear, Weapon, Warm }
 
     private readonly struct Entry(Renderer renderer, Kind kind, HotObject? source)
     {
@@ -54,28 +54,24 @@ internal static class ThermalHeatLayer
     private static readonly Plane[] Planes = new Plane[6];
     private static float _nextScan;
     private static int _lastDrawn = -1;
+    private static int _weapons, _warm;
 
     // ── Settings ────────────────────────────────────────────────────────────
 
     public static readonly ThermalSetting<bool> Enabled = new() { Default = true };
-    public static readonly ThermalSetting<float> AmbientC = new() { Default = 15f };
     public static readonly ThermalSetting<float> ClothingWarmth = new() { Default = 0.7f };
     public static readonly ThermalSetting<float> GearWarmth = new() { Default = 0.45f };
     public static readonly ThermalSetting<float> BarrelCPerOverheat = new() { Default = 2.5f };
-    public static readonly ThermalSetting<float> Range = new() { Default = 300f };
+    public static readonly ThermalSetting<float> Range = new() { Default = 600f };
 
-    public static bool Available => ThermalAssets.HeatLayerMaterial;
+    public static float AirC => ThermalWorld.AirC;
 
-    // ── Per sensor frame ────────────────────────────────────────────────────
+    // ── Per thermal frame ───────────────────────────────────────────────────
 
-    // Refills the command buffer the thermal camera runs right after its thermal render.
-    public static void Fill(CommandBuffer buffer, Camera camera)
+    // Appends to the thermal model's buffer; the temperature image is the active target.
+    public static void Draw(CommandBuffer buffer, Camera camera, Material material)
     {
-        buffer.Clear();
-
-        var material = ThermalAssets.HeatLayerMaterial;
-
-        if (!Enabled.Value || !material) { return; }
+        if (!Enabled.Value) { return; }
 
         if (Time.unscaledTime >= _nextScan)
         {
@@ -87,24 +83,26 @@ internal static class ThermalHeatLayer
 
         var origin = camera.transform.position;
         var rangeSq = Range.Value * Range.Value;
+        var air = AirC;
         var drawn = 0;
 
         foreach (var entry in Entries)
         {
             var renderer = entry.Renderer;
 
-            if (!renderer || !renderer.enabled || !renderer.gameObject.activeInHierarchy) { continue; }
+            // isVisible: rendered by some camera this frame, i.e. the active LOD.
+            if (!renderer || !renderer.enabled || !renderer.isVisible || !renderer.gameObject.activeInHierarchy) { continue; }
 
             var bounds = renderer.bounds;
 
             if ((bounds.center - origin).sqrMagnitude > rangeSq) { continue; }
             if (!GeometryUtility.TestPlanesAABB(Planes, bounds)) { continue; }
 
-            var heat = HeatOf(entry);
+            var celsius = CelsiusOf(entry, air);
 
-            if (heat <= 0.001f) { continue; }
+            if (celsius < air + MinExcessC) { continue; }
 
-            buffer.SetGlobalFloat(HeatId, heat);
+            buffer.SetGlobalFloat(HeatId, celsius);
 
             var subMeshes = SubMeshCount(renderer);
 
@@ -117,7 +115,7 @@ internal static class ThermalHeatLayer
         }
 
         // Fresh blood, on top: splatter, drips and wounds, each cooling on its own clock.
-        ThermalBloodHeat.Draw(buffer, camera, Planes, material!, rangeSq);
+        ThermalBloodHeat.Draw(buffer, camera, Planes, material, rangeSq);
 
         if (drawn != _lastDrawn && (drawn == 0 || _lastDrawn <= 0))
         {
@@ -129,31 +127,27 @@ internal static class ThermalHeatLayer
 
     // ── Temperatures ────────────────────────────────────────────────────────
 
-    private static float HeatOf(in Entry entry)
+    private static float CelsiusOf(in Entry entry, float air)
     {
-        var ambient = AmbientC.Value;
-        var source = entry.Source ? entry.Source!.TemperatureCelsio : ambient;
+        var source = entry.Source ? entry.Source!.TemperatureCelsio : air;
 
-        var celsius = entry.Kind switch
+        return entry.Kind switch
         {
             Kind.Skin => source,
-            Kind.Clothing => ambient + (source - ambient) * ClothingWarmth.Value,
-            Kind.Gear => ambient + (source - ambient) * GearWarmth.Value,
-            _ => ambient + Mathf.Max(0f, source - GameWeaponBaseC) * GameOverheatPerC * BarrelCPerOverheat.Value
+            Kind.Clothing => air + (source - air) * ClothingWarmth.Value,
+            Kind.Gear => air + (source - air) * GearWarmth.Value,
+            Kind.Weapon => air + Mathf.Max(0f, source - GameWeaponBaseC) * GameOverheatPerC * BarrelCPerOverheat.Value,
+            _ => Mathf.Clamp(source, air, MaxWarmC)
         };
-
-        return HeatForCelsius(celsius, ambient);
     }
 
-    // 0 at ambient, SkinHeat at body temperature, 1 at HotC and above.
-    public static float HeatForCelsius(float celsius, float ambient)
+    // For the heat probe: what this model draws a player at.
+    public static string DescribeBody(HotObject? torso)
     {
-        if (celsius <= BodyC)
-        {
-            return SkinHeat * Mathf.Clamp01((celsius - ambient) / Mathf.Max(BodyC - ambient, 1f));
-        }
+        var air = AirC;
+        var skin = torso ? torso!.TemperatureCelsio : air;
 
-        return Mathf.Lerp(SkinHeat, 1f, Mathf.Clamp01((celsius - BodyC) / (HotC - BodyC)));
+        return $"skin {skin:F1} C, clothing {air + (skin - air) * ClothingWarmth.Value:F1} C, gear {air + (skin - air) * GearWarmth.Value:F1} C (air {air:F1} C)";
     }
 
     // ── Finding warm objects ────────────────────────────────────────────────
@@ -163,6 +157,7 @@ internal static class ThermalHeatLayer
     private static void Scan()
     {
         Entries.Clear();
+        _weapons = _warm = 0;
 
         // A new raid: blood from the last one isn't here.
         var world = Singleton<GameWorld>.Instance;
@@ -190,8 +185,25 @@ internal static class ThermalHeatLayer
 
             if (!IsMesh(renderer)) { continue; }
 
-            Entries.Add(new Entry(renderer!, Kind.Metal, hot));
+            var weapon = IsWeaponPart(hot.transform);
+
+            if (weapon) { _weapons++; } else { _warm++; }
+
+            Entries.Add(new Entry(renderer!, weapon ? Kind.Weapon : Kind.Warm, hot));
         }
+    }
+
+    public static string ScanSummary => $"{Entries.Count} warm renderers known ({_weapons} weapon parts, {_warm} other warm objects)";
+
+    // Weapon prefabs are named weapon_<maker>_<model>... in every hierarchy that holds them.
+    private static bool IsWeaponPart(Transform transform)
+    {
+        for (var t = transform; t != null; t = t.parent)
+        {
+            if (t.name.StartsWith("weapon_", System.StringComparison.OrdinalIgnoreCase)) { return true; }
+        }
+
+        return false;
     }
 
     private static void AddBody(PlayerBody body, bool mine)
@@ -204,24 +216,24 @@ internal static class ThermalHeatLayer
 
             if (!skin || skin._lods == null || skin._lods.Length == 0) { continue; }
 
-            // The most detailed LOD only: LODs overlap, and redrawing one is enough for the depth test.
-            var lod = skin._lods[0];
-
-            if (!lod) { continue; }
-
-            var hot = lod.GetComponent<HotObject>();
+            // The game keeps the temperature on the first LOD; every LOD is drawn at it.
+            var hot = skin._lods[0] ? skin._lods[0].GetComponent<HotObject>() : null;
 
             if (pair.Key == EBodyModelPart.Body) { torso = hot; }
 
             // In first person only your own hands are in front of you.
             if (mine && pair.Key != EBodyModelPart.Hands) { continue; }
 
-            var renderer = lod.SkinnedMeshRenderer;
-
-            if (!IsMesh(renderer)) { continue; }
-
             var kind = pair.Key is EBodyModelPart.Head or EBodyModelPart.Hands ? Kind.Skin : Kind.Clothing;
-            Entries.Add(new Entry(renderer, kind, hot));
+
+            foreach (var lod in skin._lods)
+            {
+                if (!lod) { continue; }
+
+                var renderer = lod.SkinnedMeshRenderer;
+
+                if (IsMesh(renderer)) { Entries.Add(new Entry(renderer, kind, hot)); }
+            }
         }
 
         if (mine) { return; }
@@ -230,9 +242,9 @@ internal static class ThermalHeatLayer
         {
             if (view == null || IsWeaponSlot(view.EquipmentSlot)) { continue; }
 
-            if (view.Model)
+            if (view.Renderers != null)
             {
-                foreach (var renderer in FirstLod(view.Model!, view.Renderers))
+                foreach (var renderer in view.Renderers)
                 {
                     if (IsMesh(renderer)) { Entries.Add(new Entry(renderer, Kind.Gear, torso)); }
                 }
@@ -250,15 +262,6 @@ internal static class ThermalHeatLayer
                 }
             }
         }
-    }
-
-    // A model with a LODGroup: its first LOD. Otherwise every renderer the slot found.
-    private static IEnumerable<Renderer> FirstLod(GameObject model, Renderer[] all)
-    {
-        var group = model.GetComponentInChildren<LODGroup>();
-        var lods = group ? group!.GetLODs() : null;
-
-        return lods is { Length: > 0 } ? lods[0].renderers : all;
     }
 
     private static bool IsWeaponSlot(EquipmentSlot slot)

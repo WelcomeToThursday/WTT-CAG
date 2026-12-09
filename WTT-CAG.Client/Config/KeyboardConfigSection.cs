@@ -27,7 +27,7 @@ public class KeyboardConfigSection : IConfigSection
         {
             var debug = new SectionBinder(cfg, ConfigSections.DebugGeneral, 2000);
 
-            HeatProbeKey = debug.Entry("Heat Probe Key", new KeyboardShortcut(KeyCode.None), "With a thermal goggle on, logs the heat values of what is under the crosshair and of every warm object in view, then what the sensor measured there.");
+            HeatProbeKey = debug.Entry("Heat Probe Key", new KeyboardShortcut(KeyCode.None), "With a thermal device on (goggles, T-7 or a thermal scope), logs the thermal model's inputs and the temperatures it worked out (display range, the view, the crosshair), what is under the crosshair, every warm object in view, and on the goggles what the sensor measured there.");
         }
 
         if (!BuildFlags.HelmetAccessoryEditing) { return; }

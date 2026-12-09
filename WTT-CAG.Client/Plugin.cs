@@ -10,6 +10,7 @@ using WTT_CAG.Client.Config;
 using WTT_CAG.Client.Content.Thermals;
 using WTT_CAG.Client.Content.HelmetAccessories;
 using WTT_CAG.Client.Content.Thermals.Fusion;
+using WTT_CAG.Client.Content.Thermals.Simulation;
 using WTT_CAG.Client.Core;
 using WTT_CAG.Client.Core.HelmetAccessories;
 using WTT_CAG.Client.Core.Thermal;
@@ -54,6 +55,11 @@ public class Plugin : BaseUnityPlugin
             EnablePatch(new EmitBloodOnEnvironmentPatch());
             EnablePatch(new EmitBleedingPatch());
             EnablePatch(new PlayHitEffectPatch());
+
+            // The thermal model: every ThermalVision renders this mod's heat image instead of the game's.
+            EnablePatch(new ThermalVisionPreCullPatch());
+            EnablePatch(new ThermalVisionPostRenderPatch());
+            EnablePatch(new ThermalVisionDisablePatch());
         }
 
         EnableHelmetAccessories();
@@ -87,6 +93,7 @@ public class Plugin : BaseUnityPlugin
     private void Update()
     {
         ThermalDeviceProfiles.RefreshActive();
+        ThermalWorld.Update();
 
         if (KeyboardConfigSection.ThermalModeKey?.Value.IsDown() == true) { FusionThermalState.CycleMode(); }
         if (KeyboardConfigSection.ThermalZoomKey?.Value.IsDown() == true) { FusionThermalState.CycleZoom(); }
@@ -155,4 +162,4 @@ public class Plugin : BaseUnityPlugin
             logger!.LogError($"[WTT-CAG] Failed to enable {patch.GetType().Name}: {e}");
         }
     }
-}
+}
