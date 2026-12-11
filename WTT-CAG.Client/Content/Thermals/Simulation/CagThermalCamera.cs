@@ -44,7 +44,6 @@ internal sealed class CagThermalCamera : MonoBehaviour
     // Not rendered for this long: the display range starts over instead of easing from stale values.
     private const float ResetAfter = 1f;
 
-    private static readonly int HeatRtId = Shader.PropertyToID("_WttHeatRT");
     private static readonly int Gb0Id = Shader.PropertyToID("_WttGB0");
     private static readonly int Gb1Id = Shader.PropertyToID("_WttGB1");
     private static readonly int Gb2Id = Shader.PropertyToID("_WttGB2");
@@ -66,6 +65,11 @@ internal sealed class CagThermalCamera : MonoBehaviour
     private RenderTexture? _agcA;
     private RenderTexture? _agcB;
     private RenderTexture? _shadow;
+
+    // The temperature image, degrees C. A texture of our own rather than a temporary one: a temporary
+    // texture made in the BeforeForwardAlpha buffer was not there any more in the AfterForwardAlpha
+    // buffer (the second buffer silently read the camera image instead).
+    private RenderTexture? _heat;
     private bool _flip;
     private bool _shadowInUse;
     private float _lastRender = -10f;
@@ -163,9 +167,7 @@ internal sealed class CagThermalCamera : MonoBehaviour
         buffer.SetGlobalFloat(ShadowOnId, _shadowInUse ? 1f : 0f);
         buffer.SetGlobalTexture(ShadowId, _shadowInUse ? _shadow! : Texture2D.whiteTexture);
 
-        // Lives until the AfterForwardAlpha buffer releases it.
-        buffer.GetTemporaryRT(HeatRtId, -1, -1, 0, FilterMode.Bilinear, RenderTextureFormat.RHalf);
-        buffer.Blit(Texture2D.blackTexture, HeatRtId, material, PassScene);
+        buffer.Blit(Texture2D.blackTexture, _heat!, material, PassScene);
         buffer.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
     }
 
@@ -179,12 +181,12 @@ internal sealed class CagThermalCamera : MonoBehaviour
 
         if (heatMaterial)
         {
-            buffer.SetRenderTarget(HeatRtId);
+            buffer.SetRenderTarget(_heat!);
             ThermalHeatLayer.Draw(buffer, _camera!, heatMaterial!);
         }
 
         // The view's temperature spread, then the display range eased towards it.
-        buffer.Blit(HeatRtId, _stats!, material, PassStats);
+        buffer.Blit(_heat!, _stats!, material, PassStats);
         buffer.GenerateMips(_stats!);
 
         var previous = _flip ? _agcB! : _agcA!;
@@ -207,8 +209,7 @@ internal sealed class CagThermalCamera : MonoBehaviour
 
         // Grey heat image where the game's thermal pass reads it.
         buffer.SetGlobalTexture(AgcId, next);
-        buffer.Blit(HeatRtId, BuiltinRenderTextureType.CameraTarget, material, PassEncode);
-        buffer.ReleaseTemporaryRT(HeatRtId);
+        buffer.Blit(_heat!, BuiltinRenderTextureType.CameraTarget, material, PassEncode);
 
         // Lit everywhere until the sun light copies a new mask in.
         if (_shadowInUse)
@@ -271,6 +272,19 @@ internal sealed class CagThermalCamera : MonoBehaviour
 
         var width = Mathf.Max(_camera!.pixelWidth, 1);
         var height = Mathf.Max(_camera.pixelHeight, 1);
+
+        if (!_heat || _heat!.width != width || _heat.height != height)
+        {
+            ReleaseTexture(ref _heat);
+
+            _heat = new RenderTexture(width, height, 0, RenderTextureFormat.RHalf)
+            {
+                name = "CAG_ThermalHeat",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            _heat.Create();
+        }
 
         if (_shadow && _shadow!.width == width && _shadow.height == height) { return; }
 
@@ -335,6 +349,7 @@ internal sealed class CagThermalCamera : MonoBehaviour
         ReleaseTexture(ref _agcA);
         ReleaseTexture(ref _agcB);
         ReleaseTexture(ref _shadow);
+        ReleaseTexture(ref _heat);
 
         if (Current == this) { Current = null; }
     }
