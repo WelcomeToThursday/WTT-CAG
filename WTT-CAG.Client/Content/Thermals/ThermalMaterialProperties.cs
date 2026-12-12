@@ -94,6 +94,7 @@ public static class ThermalMaterialProperties
 
     private static string? _lastTubeClipState;
     private static string? _lastScaleReport;
+    private static float _nextScaleReport;
 
     public static void ApplyOptic(Material material, int scopeMode)
     {
@@ -215,8 +216,12 @@ public static class ThermalMaterialProperties
         material.SetFloat(ThermalZoneUvScale, FusionThermalZoneCamera.ZoneUVScale);
 
 
-        if (BuildFlags.DebugBuild)
+        // Building this report formats several numbers into strings, so it is checked twice a second
+        // rather than every frame (it also logged every step of an aim-in FOV change before).
+        if (BuildFlags.DebugBuild && Time.unscaledTime >= _nextScaleReport)
         {
+            _nextScaleReport = Time.unscaledTime + 0.5f;
+
             var report = $"{profile.Name}: {FusionThermalZoneCamera.ScaleReport}, zoom {profile.Zoom.Value:F2}, path {(FusionThermalController.PostUpscaleActive ? "overlay camera" : "FPS camera")}";
 
             if (report != _lastScaleReport)

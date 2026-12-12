@@ -47,7 +47,7 @@ Shader "Thermals/ThermalScene"
     float4 _WttAir;    // x air C, y atmospheric extinction per metre
     float4 _WttSun;    // xyz towards the sun (world), w C a black surface facing the sun gains
     float4 _WttSky;    // x C lost by a surface facing open sky, y zenith sky C, z C stored by a black surface, w wetness 0..1
-    float4 _WttModel;  // x material emissivity on (1) / off (0), y sky weight in the auto gain
+    float4 _WttModel;  // x material emissivity on (1) / off (0), y sky weight in the auto gain, z snow on the ground 0..1
 
     // Set per camera by CagThermalCamera.
     float _WttShadowOn;
@@ -145,6 +145,11 @@ Shader "Thermals/ThermalScene"
 
                 // Wet surfaces are held near (slightly under) air temperature by evaporation.
                 surface = lerp(surface, airT - 1.0, _WttSky.w);
+
+                // Lying snow melts rather than warm past 0 C. Snow is pale, colourless and faces up.
+                float colour = max(gb0.r, max(gb0.g, gb0.b)) - min(gb0.r, min(gb0.g, gb0.b));
+                float snow = saturate((albedo - 0.45) / 0.25) * saturate(1.0 - colour * 4.0) * saturate(n.y * 2.0 - 0.3) * _WttModel.z;
+                surface = lerp(surface, min(surface, 0.0), snow);
 
                 // What the sensor receives: emitted heat plus the surroundings mirrored in the surface.
                 float3 r = reflect(dirWS, n);

@@ -201,7 +201,7 @@ internal static class ThermalHeatProbe
             torso = torsoSkin._lods[0].GetComponent<HotObject>();
         }
 
-        log.AppendLine("  Thermal model draws them at: " + ThermalHeatLayer.DescribeBody(torso));
+        log.AppendLine("  Thermal model draws them at: " + ThermalHeatLayer.DescribeBody(torso) + $", exertion {ThermalHeatLayer.ExertionOf(player):F2} (not included above)");
         log.AppendLine("  Game values (only used with Thermal Simulation off):");
 
         // Skin parts carry the body temperature (HotObject); worn items have their own materials.

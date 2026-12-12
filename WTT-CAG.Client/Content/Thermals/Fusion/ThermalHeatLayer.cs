@@ -15,7 +15,7 @@ namespace WTT_CAG.Client.Content.Thermals.Fusion;
 // camera with HeatLayer.shader:
 //
 //   skin (head, hands)       the body temperature the game keeps on each player (HotObject, C);
-//                            corpses cool through CorpseCooling
+//                            corpses cool through CorpseCooling; exertion (running) adds to it
 //   clothing (body, legs)    between air and skin, by Clothing Warmth
 //   worn gear                between air and skin, by Gear Warmth
 //   weapon parts             air plus the weapon's overheat (the game's own value rises only ~4.5 C)
@@ -43,12 +43,54 @@ internal static class ThermalHeatLayer
 
     private enum Kind { Skin, Clothing, Gear, Weapon, Warm }
 
-    private readonly struct Entry(Renderer renderer, Kind kind, HotObject? source)
+    private readonly struct Entry(Renderer renderer, Kind kind, HotObject? source, Exertion? exertion = null)
     {
         public readonly Renderer Renderer = renderer;
         public readonly Kind Kind = kind;
         public readonly HotObject? Source = source;
+        public readonly Exertion? Exertion = exertion;
     }
+
+    // How hard a player has been working: 0 at rest, 1 after a long sprint. Builds over about a minute
+    // of running and fades over a few minutes of rest. Working muscles raise core temperature and push
+    // blood to the skin, so the face and hands read warmer, and the extra heat coming through warms the
+    // clothing too.
+    private sealed class Exertion(Player player)
+    {
+        private const float BuildSeconds = 60f;
+        private const float RecoverSeconds = 240f;
+        private const float RestSpeed = 1.2f;    // m/s: walking slowly does little
+        private const float SprintSpeed = 5.2f;  // m/s: full effort
+
+        public readonly Player Player = player;
+        public float Level;
+
+        public void Step(float dt)
+        {
+            var target = 0f;
+
+            try
+            {
+                if (Player && Player.HealthController is { IsAlive: true } && Player.MovementContext != null)
+                {
+                    var v = Player.MovementContext.Velocity;
+                    var speed = new Vector2(v.x, v.z).magnitude;
+
+                    target = Mathf.Clamp01((speed - RestSpeed) / (SprintSpeed - RestSpeed));
+                }
+            }
+            catch
+            {
+                // A player being torn down: treat as resting.
+            }
+
+            var seconds = target > Level ? BuildSeconds : RecoverSeconds;
+            Level += (target - Level) * (1f - Mathf.Exp(-dt / seconds));
+        }
+    }
+
+    private static readonly List<Exertion> Exertions = new();
+    private static float _lastExertionStep = -1f;
 
     private static readonly List<Entry> Entries = new();
     private static readonly Plane[] Planes = new Plane[6];
@@ -63,6 +105,7 @@ internal static class ThermalHeatLayer
     public static readonly ThermalSetting<float> GearWarmth = new() { Default = 0.45f };
     public static readonly ThermalSetting<float> BarrelCPerOverheat = new() { Default = 2.5f };
     public static readonly ThermalSetting<float> Range = new() { Default = 600f };
+    public static readonly ThermalSetting<float> ExertionHeat = new() { Default = 2.5f };
 
     public static float AirC => ThermalWorld.AirC;
 
@@ -85,6 +128,8 @@ internal static class ThermalHeatLayer
         var rangeSq = Range.Value * Range.Value;
         var air = AirC;
         var drawn = 0;
+
+        StepExertion();
 
         foreach (var entry in Entries)
         {
@@ -130,15 +175,48 @@ internal static class ThermalHeatLayer
     private static float CelsiusOf(in Entry entry, float air)
     {
         var source = entry.Source ? entry.Source!.TemperatureCelsio : air;
+        var effort = entry.Exertion?.Level ?? 0f;
+
+        // Exertion: warmer skin, and more of that heat makes it out through clothing and gear.
+        if (effort > 0.001f)
+        {
+            source += ExertionHeat.Value * effort;
+        }
 
         return entry.Kind switch
         {
             Kind.Skin => source,
-            Kind.Clothing => air + (source - air) * ClothingWarmth.Value,
-            Kind.Gear => air + (source - air) * GearWarmth.Value,
+            Kind.Clothing => air + (source - air) * Warmth(ClothingWarmth.Value, effort),
+            Kind.Gear => air + (source - air) * Warmth(GearWarmth.Value, effort),
             Kind.Weapon => air + Mathf.Max(0f, source - GameWeaponBaseC) * GameOverheatPerC * BarrelCPerOverheat.Value,
             _ => Mathf.Clamp(source, air, MaxWarmC)
         };
+    }
+
+    private static float Warmth(float resting, float effort) => resting + (1f - resting) * 0.3f * effort;
+
+    // Once per frame however many thermal cameras draw.
+    private static void StepExertion()
+    {
+        var now = Time.time;
+        var dt = _lastExertionStep < 0f ? 0f : now - _lastExertionStep;
+
+        if (dt <= 0f && _lastExertionStep >= 0f) { return; }
+
+        _lastExertionStep = now;
+
+        foreach (var exertion in Exertions) { exertion.Step(Mathf.Min(dt, 5f)); }
+    }
+
+    // For the heat probe: how hard a player has been working, 0 to 1.
+    public static float ExertionOf(Player player)
+    {
+        foreach (var exertion in Exertions)
+        {
+            if (exertion.Player == player) { return exertion.Level; }
+        }
+
+        return 0f;
     }
 
     // For the heat probe: what this model draws a player at.
@@ -157,6 +235,9 @@ internal static class ThermalHeatLayer
     private static void Scan()
     {
         Entries.Clear();
+
+        // Exertion carries over between scans for players still here.
+        Exertions.RemoveAll(e => !e.Player);
         _weapons = _warm = 0;
 
         // A new raid: blood from the last one isn't here.
@@ -209,6 +290,7 @@ internal static class ThermalHeatLayer
     private static void AddBody(PlayerBody body, bool mine)
     {
         HotObject? torso = null;
+        var exertion = ExertionFor(body.GetComponentInParent<Player>());
 
         foreach (var pair in body.BodySkins)
         {
@@ -232,7 +314,7 @@ internal static class ThermalHeatLayer
 
                 var renderer = lod.SkinnedMeshRenderer;
 
-                if (IsMesh(renderer)) { Entries.Add(new Entry(renderer, kind, hot)); }
+                if (IsMesh(renderer)) { Entries.Add(new Entry(renderer, kind, hot, exertion)); }
             }
         }
 
@@ -246,7 +328,7 @@ internal static class ThermalHeatLayer
             {
                 foreach (var renderer in view.Renderers)
                 {
-                    if (IsMesh(renderer)) { Entries.Add(new Entry(renderer, Kind.Gear, torso)); }
+                    if (IsMesh(renderer)) { Entries.Add(new Entry(renderer, Kind.Gear, torso, exertion)); }
                 }
             }
 
@@ -258,10 +340,25 @@ internal static class ThermalHeatLayer
 
                 foreach (var renderer in dress.GetBodyRenderer().Renderers)
                 {
-                    if (IsMesh(renderer)) { Entries.Add(new Entry(renderer, Kind.Gear, torso)); }
+                    if (IsMesh(renderer)) { Entries.Add(new Entry(renderer, Kind.Gear, torso, exertion)); }
                 }
             }
         }
+    }
+
+    private static Exertion? ExertionFor(Player? player)
+    {
+        if (player == null || !player) { return null; }
+
+        foreach (var exertion in Exertions)
+        {
+            if (exertion.Player == player) { return exertion; }
+        }
+
+        var added = new Exertion(player);
+        Exertions.Add(added);
+
+        return added;
     }
 
     private static bool IsWeaponSlot(EquipmentSlot slot)

@@ -120,6 +120,17 @@ Shader "Thermals/ThermalTraceOverlay"
             float       _AgcHigh;
             sampler2D_float _CameraDepthTexture;
 
+            // With WTT-CAG's thermal model the camera image is a heat image, not the scene, so the
+            // model hands over a copy of the real view taken just before (CagThermalCamera). The
+            // see-through parts show that. Without the model, the camera image as before.
+            sampler2D   _WttSceneColor;
+            float       _WttSceneColorOn;
+
+            float3 SceneColor(float2 uv)
+            {
+                return _WttSceneColorOn > 0.5 ? tex2D(_WttSceneColor, uv).rgb : tex2D(_MainTex, uv).rgb;
+            }
+
             // The game's thermal fade: heat x exp(-metres x fade) ^ 0.25.
             float DistanceFade(float2 uv)
             {
@@ -258,7 +269,7 @@ Shader "Thermals/ThermalTraceOverlay"
                 // _MainTex directly so the normal scope view shows.
                 if (mode == 3)
                 {
-                    return tex2D(_MainTex, i.uv);
+                    return float4(SceneColor(i.uv), 1.0);
                 }
 
                 // ═══ FULL: entire view mapped to thermal palette ══════════════
@@ -293,7 +304,12 @@ Shader "Thermals/ThermalTraceOverlay"
                     float  heatW   = lerp(0.2, 1.0, saturate(pow(peakRaw, _HeatPower)));
                     float3 edgeCol = _HotColor.rgb * _TraceIntensity * heatW;
                     // Noise on the line only: noise on black would key in as speckle.
-                    return float4(ApplyNoise(edgeCol, i.uv) * outline, 1.0);
+                    float3 edgeLine = ApplyNoise(edgeCol, i.uv) * outline;
+
+                    // A reflex sight with the thermal model: lines over the see-through view.
+                    if (_WttSceneColorOn > 0.5) { return float4(lerp(SceneColor(i.uv), edgeCol, outline), 1.0); }
+
+                    return float4(edgeLine, 1.0);
                 }
 
                 // ═══ TRACE (mode 0): solid green on hot, SEE-THROUGH elsewhere ═══
@@ -331,7 +347,7 @@ Shader "Thermals/ThermalTraceOverlay"
                     float fill   = max(traceMask, glowMask * 0.5);
                     // Cold base = the see-through scene (_MainTex). Hot = bright
                     // solid green. This is the key difference from FULL.
-                    float3 scene = tex2D(_MainTex, i.uv).rgb;
+                    float3 scene = SceneColor(i.uv);
                     float3 hotCol = ApplyNoise(_HotColor.rgb * _TraceIntensity, i.uv);
                     float3 col   = lerp(scene, hotCol, fill);
                     return float4(col, 1.0);

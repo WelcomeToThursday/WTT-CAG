@@ -93,7 +93,7 @@ public class Plugin : BaseUnityPlugin
     private void Update()
     {
         ThermalDeviceProfiles.RefreshActive();
-        ThermalWorld.Update();
+        ThermalShadowCascades.RestoreIfLeft();
 
         if (KeyboardConfigSection.ThermalModeKey?.Value.IsDown() == true) { FusionThermalState.CycleMode(); }
         if (KeyboardConfigSection.ThermalZoomKey?.Value.IsDown() == true) { FusionThermalState.CycleZoom(); }
@@ -162,4 +162,4 @@ public class Plugin : BaseUnityPlugin
             logger!.LogError($"[WTT-CAG] Failed to enable {patch.GetType().Name}: {e}");
         }
     }
-}
+}

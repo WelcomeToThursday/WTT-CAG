@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+using System.Collections.Generic;
+using System.Reflection;
 using BSG.CameraEffects;
 using HarmonyLib;
 using SPT.Reflection.Patching;
@@ -13,19 +14,40 @@ public class OnPreCullPatch : ModulePatch
     // NightVision also sits on the pooled optic camera; only the head camera is used.
     private const string HostCameraName = "FPS Camera";
 
+    // Whether each NightVision is on the head camera, by instance ID. Reading gameObject.name makes a
+    // new string every call, and this runs every frame on every NightVision camera.
+    private static readonly Dictionary<int, bool> IsHost = new();
+
     protected override MethodBase GetTargetMethod()
     {
         return AccessTools.Method(typeof(NightVision), nameof(NightVision.OnPreCull));
+    }
+
+    private static bool OnHostCamera(NightVision nightVision)
+    {
+        var id = nightVision.GetInstanceID();
+
+        if (!IsHost.TryGetValue(id, out var host))
+        {
+            // Cameras come and go between raids; the IDs of destroyed ones are never reused, so the
+            // table only needs clearing now and then to stay small.
+            if (IsHost.Count > 32) { IsHost.Clear(); }
+
+            host = nightVision.gameObject.name.Contains(HostCameraName);
+            IsHost[id] = host;
+        }
+
+        return host;
     }
 
     [PatchPrefix]
     public static void Prefix(NightVision __instance)
     {
         if (!ThermalAssets.FusionMaterial) { return; }
-        if (!__instance.gameObject.name.Contains(HostCameraName)) { return; }
+        if (!OnHostCamera(__instance)) { return; }
 
         var profile = ThermalDeviceProfiles.Active;
-        var controller = __instance.GetComponent<FusionThermalController>();
+        __instance.TryGetComponent<FusionThermalController>(out var controller);
 
         if (profile == null)
         {
@@ -50,9 +72,10 @@ public class OnPreCullPatch : ModulePatch
     [PatchPostfix]
     public static void Postfix(NightVision __instance)
     {
-        var controller = __instance.GetComponent<FusionThermalController>();
+        // Only the head camera ever gets a controller.
+        if (!OnHostCamera(__instance)) { return; }
 
-        if (controller && controller.Overlay)
+        if (__instance.TryGetComponent<FusionThermalController>(out var controller) && controller.Overlay)
         {
             controller.Overlay!.RebuildCommandBuffer();
         }

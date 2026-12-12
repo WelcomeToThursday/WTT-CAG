@@ -15,6 +15,10 @@ namespace WTT_CAG.Client.Content.Thermals.Simulation;
 // air between sensor and target. Worked out once per frame from the game's time of day (TOD_Sky) and
 // weather (WeatherController), and handed to ThermalScene.shader as a few global vectors.
 //
+// Season (GameWorld.SeasonsController): the game's weather temperature doesn't follow the season and
+// its sun runs a summer path all year, so each season sets the air temperature (mean and day/night
+// swing) and how strongly the sun heats. Snow on the ground (winter, early spring) can't be above 0 C.
+//
 //   surface C  = air + absorbed x (sun gain x facing the sun x lit + stored heat) - sky cooling x sky seen
 //                (green surfaces - leaves, grass - absorb a third as much: they sweat the heat off)
 //   wet        pulls surfaces towards air temperature (evaporation)
@@ -30,9 +34,11 @@ internal static class ThermalWorld
     public static ConfigEntry<bool>? Enabled;
     public static ConfigEntry<bool>? SunShadows;
     public static ConfigEntry<float>? ShadowDistance;
+    public static ConfigEntry<int>? ShadowCascades;
 
     public static bool ShadowsOn => SunShadows?.Value ?? true;
     public static float ShadowDistanceMetres => Mathf.Clamp(ShadowDistance?.Value ?? 80f, 10f, 500f);
+    public static int ShadowCascadeCount => ShadowCascades?.Value is 1 or 2 or 4 ? ShadowCascades!.Value : 2;
 
     // ── Tuning (debug builds: F12 > Thermal (debug) - Heat Model) ───────────
 
@@ -43,6 +49,8 @@ internal static class ThermalWorld
     public static readonly ThermalSetting<float> StoredHeat = new() { Default = 10f };
     public static readonly ThermalSetting<float> StoredHeatHours = new() { Default = 4f };
     public static readonly ThermalSetting<bool> MaterialEmissivity = new() { Default = true };
+    public static readonly ThermalSetting<float> SeasonOffset = new() { Default = 0f };
+    public static readonly ThermalSetting<bool> UseWeatherTemperature = new() { Default = false };
     public static readonly ThermalSetting<float> ClearAirExtinction = new() { Default = 0.15f };
     public static readonly ThermalSetting<float> FogExtinction = new() { Default = 6f };
     public static readonly ThermalSetting<float> FullFog = new() { Default = 0.1f };
@@ -58,8 +66,10 @@ internal static class ThermalWorld
     public static readonly ThermalSetting<float> FusedSigmaAbove = new() { Default = 4f };
     public static readonly ThermalSetting<float> FusedMinSpan = new() { Default = 15f };
     public static readonly ThermalSetting<float> GainSeconds = new() { Default = 0.8f };
+    public static readonly ThermalSetting<float> FusedGainSeconds = new() { Default = 2f };
     public static readonly ThermalSetting<float> SkyGainWeight = new() { Default = 0.05f };
     public static readonly ThermalSetting<bool> FixedRange = new() { Default = false };
+    public static readonly ThermalSetting<bool> HolosunFixedRange = new() { Default = true };
 
     public static bool Active => (Enabled?.Value ?? true) && ThermalAssets.SceneReady;
 
@@ -82,6 +92,56 @@ internal static class ThermalWorld
     private static Vector3 _toSun = Vector3.up;
     private static string _airSource = "setting";
 
+    // Typical air for a region around 60 N (Tarkov's setting): day mean, coolest-to-warmest swing,
+    // and how strongly the sun heats compared with summer (lower sun, shorter days).
+    private readonly struct SeasonClimate(string name, float meanC, float swingC, float sun, bool snow)
+    {
+        public readonly string Name = name;
+        public readonly float MeanC = meanC;
+        public readonly float SwingC = swingC;
+        public readonly float Sun = sun;
+        public readonly bool Snow = snow;
+    }
+
+    private static SeasonClimate? _season;
+    private static float _snow;
+    private static GameWorld? _loggedSeasonWorld;
+
+    private static SeasonClimate? ClimateFor(ESeasonStatus status) => status switch
+    {
+        ESeasonStatus.Summer => new SeasonClimate("summer", 18f, 9f, 1f, false),
+        ESeasonStatus.Storm => new SeasonClimate("summer storm", 16f, 4f, 1f, false),
+        ESeasonStatus.Spring => new SeasonClimate("spring", 9f, 9f, 0.75f, false),
+        ESeasonStatus.SpringEarly => new SeasonClimate("early spring", 2f, 7f, 0.55f, true),
+        ESeasonStatus.Autumn => new SeasonClimate("autumn", 8f, 7f, 0.5f, false),
+        ESeasonStatus.AutumnLate => new SeasonClimate("late autumn", 2f, 5f, 0.35f, false),
+        ESeasonStatus.Winter => new SeasonClimate("winter", -8f, 5f, 0.25f, true),
+        _ => null
+    };
+
+    private static void ReadSeason()
+    {
+        _season = null;
+        _snow = 0f;
+
+        var world = Singleton<GameWorld>.Instance;
+        var seasons = world != null ? world.SeasonsController : null;
+
+        if (seasons == null) { return; }
+
+        _season = ClimateFor(seasons.Status);
+
+        // In winter the game's "wetting" is how much snow lies on the ground.
+        if (_season is { Snow: true }) { _snow = Mathf.Clamp01(seasons.SnowLevelOnTerrain); }
+
+        if (_loggedSeasonWorld == world) { return; }
+
+        _loggedSeasonWorld = world;
+        CagLog.Info(_season is { } climate
+            ? $"[WTT-CAG] Thermal model: season {seasons.Status} - air around {climate.MeanC + SeasonOffset.Value:F0} C (swing {climate.SwingC:F0} C), sun {climate.Sun:P0} of summer, snow {_snow:F2}."
+            : $"[WTT-CAG] Thermal model: season {seasons.Status} not recognised - using the Air Temperature setting.");
+    }
+
     // Diurnal memory: an easing average of how hard the sun has been heating horizontal ground.
     private static float _sunMemory;
     private static float _lastHour = float.NaN;
@@ -96,10 +156,16 @@ internal static class ThermalWorld
     private static Type? _curveType;
     private static Func<object, float>? _curveTemperature;
 
-    // From Plugin.Update, once per frame.
-    public static void Update()
+    // Weather, sun and stored heat change slowly: worked out four times a second, and only while a
+    // thermal camera is rendering (CagThermalCamera calls this), so it costs nothing otherwise.
+    private const float RefreshSeconds = 0.25f;
+    private static float _nextRefresh = float.NegativeInfinity;
+
+    public static void Refresh()
     {
-        if (!Active) { return; }
+        if (!Active || Time.unscaledTime < _nextRefresh) { return; }
+
+        _nextRefresh = Time.unscaledTime + RefreshSeconds;
 
         ReadTimeOfDay();
         ReadWeather();
@@ -112,10 +178,10 @@ internal static class ThermalWorld
         var sinElevation = Mathf.Max(0f, Mathf.Sin(_sunElevation * Mathf.Deg2Rad));
         var irradiance = sinElevation > 0f ? Mathf.Pow(sinElevation, 0.3f) * (1f - 0.8f * _cloud01) * (1f - 0.7f * fog01) : 0f;
 
-        _sunGain = SolarHeating.Value * irradiance * windFactor;
+        _sunGain = SolarHeating.Value * irradiance * windFactor * SeasonSun;
 
         UpdateMemory(irradiance * sinElevation);
-        _storedC = StoredHeat.Value * _sunMemory * windFactor;
+        _storedC = StoredHeat.Value * _sunMemory * windFactor * SeasonSun;
 
         // Rain wets surfaces within a couple of minutes; they take about twenty to dry.
         UpdateWetness();
@@ -131,7 +197,7 @@ internal static class ThermalWorld
         Shader.SetGlobalVector(AirId, new Vector4(AirC, _extinction, 0f, 0f));
         Shader.SetGlobalVector(SunId, new Vector4(_toSun.x, _toSun.y, _toSun.z, _sunGain));
         Shader.SetGlobalVector(SkyId, new Vector4(_skyCooling, _skyC, _storedC, _wetness));
-        Shader.SetGlobalVector(ModelId, new Vector4(MaterialEmissivity.Value ? 1f : 0f, Mathf.Clamp01(SkyGainWeight.Value), 0f, 0f));
+        Shader.SetGlobalVector(ModelId, new Vector4(MaterialEmissivity.Value ? 1f : 0f, Mathf.Clamp01(SkyGainWeight.Value), _snow, 0f));
     }
 
     // The scene's sky, looked up when the raid changes (or at most every few seconds while there is none)
@@ -179,6 +245,8 @@ internal static class ThermalWorld
 
     private static void ReadWeather()
     {
+        ReadSeason();
+
         var controller = WeatherController.Instance;
         var curve = controller ? controller.WeatherCurve : null;
 
@@ -188,8 +256,7 @@ internal static class ThermalWorld
             _rain = 0f;
             _fog = 0f;
             _wind = 1f;
-            AirC = Diurnal(AirTemperature.Value);
-            _airSource = "setting (no weather)";
+            SetAirFromSeasonOrSetting(" (no weather)");
             return;
         }
 
@@ -198,22 +265,38 @@ internal static class ThermalWorld
         _fog = Mathf.Max(0f, curve.Fog);
         _wind = curve.Wind.magnitude;
 
-        if (TryWeatherTemperature(curve, out var celsius))
+        if (UseWeatherTemperature.Value && TryWeatherTemperature(curve, out var celsius))
         {
             AirC = celsius;
             _airSource = "weather";
         }
         else
         {
-            AirC = Diurnal(AirTemperature.Value);
-            _airSource = "setting";
+            SetAirFromSeasonOrSetting("");
         }
     }
 
-    // Air temperature through the day: coolest near dawn, warmest mid-afternoon.
-    private static float Diurnal(float mean)
+    private static void SetAirFromSeasonOrSetting(string note)
     {
-        return mean + DiurnalSwing.Value * 0.5f * Mathf.Cos((_hour - 15f) / 24f * 2f * Mathf.PI) * (1f - 0.6f * _cloud01);
+        if (_season is { } climate)
+        {
+            AirC = Diurnal(climate.MeanC + SeasonOffset.Value, climate.SwingC);
+            _airSource = climate.Name + note;
+        }
+        else
+        {
+            AirC = Diurnal(AirTemperature.Value, DiurnalSwing.Value);
+            _airSource = "setting" + note;
+        }
+    }
+
+    // How strongly the sun heats this season, relative to summer.
+    private static float SeasonSun => _season?.Sun ?? 1f;
+
+    // Air temperature through the day: coolest near dawn, warmest mid-afternoon.
+    private static float Diurnal(float mean, float swing)
+    {
+        return mean + swing * 0.5f * Mathf.Cos((_hour - 15f) / 24f * 2f * Mathf.PI) * (1f - 0.6f * _cloud01);
     }
 
     private static bool TryWeatherTemperature(object curve, out float celsius)
@@ -309,7 +392,8 @@ internal static class ThermalWorld
     private static void UpdateWetness()
     {
         var now = Time.time;
-        var dt = _wetLastTime < 0f ? 0f : Mathf.Min(now - _wetLastTime, 1f);
+        // Refreshed only while thermal is in use, so the gap can be long; the easing handles any gap.
+        var dt = _wetLastTime < 0f ? 0f : Mathf.Max(now - _wetLastTime, 0f);
         _wetLastTime = now;
 
         var target = Mathf.Clamp01(_rain * 3f) * 0.8f;
@@ -325,9 +409,9 @@ internal static class ThermalWorld
         var c = CultureInfo.InvariantCulture;
 
         return string.Format(c,
-            "air {0:F1} C ({1}) | {2:00}:{3:00} | sun {4:F0} deg up, gain {5:F1} C | stored heat {6:F1} C | sky {7:F1} C, cooling {8:F1} C | cloud {9:F2}, rain {10:F2}, fog {11:F4}, wind {12:F1}, wet {13:F2} | extinction {14:F2}/km | shadows {15}",
+            "air {0:F1} C ({1}), snow {16:F2} | {2:00}:{3:00} | sun {4:F0} deg up, gain {5:F1} C | stored heat {6:F1} C | sky {7:F1} C, cooling {8:F1} C | cloud {9:F2}, rain {10:F2}, fog {11:F4}, wind {12:F1}, wet {13:F2} | extinction {14:F2}/km | shadows {15}",
             AirC, _airSource, Mathf.Floor(_hour), Mathf.Floor(Mathf.Repeat(_hour, 1f) * 60f), _sunElevation, _sunGain, _storedC,
             _skyC, _skyCooling, _cloud01, _rain, _fog, _wind, _wetness, _extinction * 1000f,
-            ShadowsOn ? $"on, {ShadowDistanceMetres:F0} m" : "off");
+            ShadowsOn ? $"on, {ShadowDistanceMetres:F0} m, {ShadowCascadeCount} cascade(s)" : "off", _snow);
     }
 }

@@ -42,7 +42,9 @@ internal sealed class CagThermalCamera : MonoBehaviour
     private const int StatsLastMip = 6;
 
     // Not rendered for this long: the display range starts over instead of easing from stale values.
-    private const float ResetAfter = 1f;
+    // Long, because a real device keeps its gain while it is on: the optic camera only renders while
+    // aiming, and starting over on every aim made the picture pump each time the sight came up.
+    private const float ResetAfter = 30f;
 
     private static readonly int Gb0Id = Shader.PropertyToID("_WttGB0");
     private static readonly int Gb1Id = Shader.PropertyToID("_WttGB1");
@@ -57,6 +59,8 @@ internal sealed class CagThermalCamera : MonoBehaviour
     private static readonly int AgcId = Shader.PropertyToID("_WttAgc");
     private static readonly int AgcParamsId = Shader.PropertyToID("_WttAgcParams");
     private static readonly int AgcFixedId = Shader.PropertyToID("_WttAgcFixed");
+    private static readonly int SceneColorId = Shader.PropertyToID("_WttSceneColor");
+    private static readonly int SceneColorOnId = Shader.PropertyToID("_WttSceneColorOn");
 
     private Camera? _camera;
     private CommandBuffer? _sceneBuffer;
@@ -70,6 +74,10 @@ internal sealed class CagThermalCamera : MonoBehaviour
     // texture made in the BeforeForwardAlpha buffer was not there any more in the AfterForwardAlpha
     // buffer (the second buffer silently read the camera image instead).
     private RenderTexture? _heat;
+
+    // Holosun: the real view, copied before the heat image replaces it, for the see-through parts.
+    private RenderTexture? _scene;
+    private bool _sceneShared;
     private bool _flip;
     private bool _shadowInUse;
     private float _lastRender = -10f;
@@ -81,7 +89,10 @@ internal sealed class CagThermalCamera : MonoBehaviour
     public Camera? Camera => _camera;
 
     // Goggles and the Holosun threshold the heat, so they keep the background low in the range.
-    public bool IsFused => gameObject.name == FusionThermalZoneCamera.CameraObjectName || GetComponent<HolosunThermalOptic>();
+    public bool IsFused => gameObject.name == FusionThermalZoneCamera.CameraObjectName || IsHolosun;
+
+    // A reflex sight: you look through glass with the thermal laid over it.
+    public bool IsHolosun => GetComponent<HolosunThermalOptic>();
 
     public string Label => $"'{gameObject.name}' ({(IsFused ? "fused display range" : "imager display range")})";
 
@@ -116,6 +127,7 @@ internal sealed class CagThermalCamera : MonoBehaviour
 
         if (!material || !_camera) { return; }
 
+        ThermalWorld.Refresh();
         EnsureBuffers();
         EnsureTextures();
 
@@ -141,6 +153,12 @@ internal sealed class CagThermalCamera : MonoBehaviour
     // a camera whose thermal is switched off mid-way never runs a stale frame.
     public void Clear()
     {
+        if (_sceneShared)
+        {
+            Shader.SetGlobalFloat(SceneColorOnId, 0f);
+            _sceneShared = false;
+        }
+
         _sceneBuffer?.Clear();
         _finishBuffer?.Clear();
 
@@ -193,19 +211,41 @@ internal sealed class CagThermalCamera : MonoBehaviour
         var next = _flip ? _agcA! : _agcB!;
         _flip = !_flip;
 
+        var holosun = IsHolosun;
         var fused = IsFused;
         var below = fused ? ThermalWorld.FusedSigmaBelow.Value : ThermalWorld.ImagerSigmaBelow.Value;
         var above = fused ? ThermalWorld.FusedSigmaAbove.Value : ThermalWorld.ImagerSigmaAbove.Value;
         var span = fused ? ThermalWorld.FusedMinSpan.Value : ThermalWorld.ImagerMinSpan.Value;
-        var blend = reset ? 1f : 1f - Mathf.Exp(-dt / Mathf.Max(ThermalWorld.GainSeconds.Value, 0.05f));
+        var seconds = fused ? ThermalWorld.FusedGainSeconds.Value : ThermalWorld.GainSeconds.Value;
+        var blend = reset ? 1f : 1f - Mathf.Exp(-dt / Mathf.Max(seconds, 0.05f));
         var air = ThermalWorld.AirC;
 
         buffer.SetGlobalTexture(StatsId, _stats!);
         buffer.SetGlobalFloat(StatsLodId, StatsLastMip);
         buffer.SetGlobalTexture(AgcPrevId, previous);
         buffer.SetGlobalVector(AgcParamsId, new Vector4(below, above, Mathf.Max(span, 1f), blend));
-        buffer.SetGlobalVector(AgcFixedId, ThermalWorld.FixedRange.Value ? new Vector4(1f, air - 5f, air + 25f, 0f) : Vector4.zero);
+        // The Holosun reads against the air temperature rather than the view: it never re-adjusts as
+        // the sight comes up or a person walks in, and anything near air temperature stays clear.
+        if (holosun && ThermalWorld.HolosunFixedRange.Value)
+        {
+            buffer.SetGlobalVector(AgcFixedId, new Vector4(1f, air - 2f, Mathf.Max(air + 22f, 36f), 0f));
+            buffer.SetGlobalVector(AgcParamsId, new Vector4(below, above, Mathf.Max(span, 1f), 1f));
+        }
+        else
+        {
+            buffer.SetGlobalVector(AgcFixedId, ThermalWorld.FixedRange.Value ? new Vector4(1f, air - 5f, air + 25f, 0f) : Vector4.zero);
+        }
+
         buffer.Blit(_stats!, next, material, PassAgc);
+
+        if (holosun)
+        {
+            EnsureSceneTexture();
+            buffer.Blit(BuiltinRenderTextureType.CameraTarget, _scene!);
+            buffer.SetGlobalTexture(SceneColorId, _scene!);
+            buffer.SetGlobalFloat(SceneColorOnId, 1f);
+            _sceneShared = true;
+        }
 
         // Grey heat image where the game's thermal pass reads it.
         buffer.SetGlobalTexture(AgcId, next);
@@ -306,6 +346,24 @@ internal sealed class CagThermalCamera : MonoBehaviour
         RenderTexture.active = active;
     }
 
+    private void EnsureSceneTexture()
+    {
+        var width = Mathf.Max(_camera!.pixelWidth, 1);
+        var height = Mathf.Max(_camera.pixelHeight, 1);
+
+        if (_scene && _scene!.width == width && _scene.height == height) { return; }
+
+        ReleaseTexture(ref _scene);
+
+        _scene = new RenderTexture(width, height, 0, _camera.allowHDR ? RenderTextureFormat.DefaultHDR : RenderTextureFormat.Default)
+        {
+            name = "CAG_ThermalSceneCopy",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        _scene.Create();
+    }
+
     private static RenderTexture NewRangeTexture(string textureName)
     {
         var format = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGFloat) ? RenderTextureFormat.RGFloat : RenderTextureFormat.ARGBFloat;
@@ -350,6 +408,7 @@ internal sealed class CagThermalCamera : MonoBehaviour
         ReleaseTexture(ref _agcB);
         ReleaseTexture(ref _shadow);
         ReleaseTexture(ref _heat);
+        ReleaseTexture(ref _scene);
 
         if (Current == this) { Current = null; }
     }

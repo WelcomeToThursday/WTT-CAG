@@ -61,6 +61,7 @@ public class ThermalConfigSection : IConfigSection
         ThermalWorld.Enabled = release.Entry("Thermal Simulation", true, "Every thermal device (T-7, thermal scopes, Holosun, the goggles) shows temperatures worked out by this mod: sun and shade, sky, weather, distance, bodies, gear, hot barrels and blood. Off: the game's own thermal image.");
         ThermalWorld.SunShadows = release.Entry("Thermal Sun Shadows", true, "Shaded ground and walls read cooler than sunlit ones. Costs a shadow render on each thermal camera (the goggles' sensor, the T-7, thermal scopes).");
         ThermalWorld.ShadowDistance = release.Entry("Thermal Shadow Distance", 80f, "Metres. How far the thermal sun shadows reach. Shorter is cheaper.", new AcceptableValueRange<float>(20f, 300f));
+        ThermalWorld.ShadowCascades = release.Entry("Thermal Shadow Cascades", 2, "1, 2 or 4. How many slices the thermal sun shadows are drawn in; each slice redraws the shadow-casting scene. Fewer is cheaper and softer. Never more than your own shadow setting; your normal view keeps its own.", new AcceptableValueList<int>(1, 2, 4));
 
         ThermalDeviceProfiles.Init();
 
@@ -84,9 +85,11 @@ public class ThermalConfigSection : IConfigSection
         var heat = new SectionBinder(cfg, ConfigSections.DebugHeatModel);
 
         // Environment.
-        heat.Bind(ThermalWorld.AirTemperature, "Air Temperature", "Degrees C, the day's mean air temperature. Used when the game's weather has no temperature of its own (the log says which).", new AcceptableValueRange<float>(-30f, 45f));
-        heat.Bind(ThermalWorld.DiurnalSwing, "Day/Night Swing", "Degrees C between the coolest air (dawn) and the warmest (mid-afternoon), with Air Temperature as the middle. Halved under full cloud.", new AcceptableValueRange<float>(0f, 20f));
-        heat.Bind(ThermalWorld.SolarHeating, "Solar Heating", "Degrees C a black surface facing a clear midday sun rises above the air. Paler surfaces absorb less.", new AcceptableValueRange<float>(0f, 50f));
+        heat.Bind(ThermalWorld.SeasonOffset, "Season Temperature Offset", "Degrees C added to every season's typical air temperature (summer 18, spring 9, autumn 8, early spring and late autumn 2, winter -8, each swinging cooler at dawn and warmer mid-afternoon).", new AcceptableValueRange<float>(-15f, 15f));
+        heat.Bind(ThermalWorld.UseWeatherTemperature, "Use Weather Temperature", "Use the game's weather temperature instead of the season's. Off by default: the game's value doesn't follow the season (8 C in a winter raid).");
+        heat.Bind(ThermalWorld.AirTemperature, "Air Temperature", "Degrees C, the day's mean air temperature when the season isn't known (outside raids).", new AcceptableValueRange<float>(-30f, 45f));
+        heat.Bind(ThermalWorld.DiurnalSwing, "Day/Night Swing", "Degrees C between the coolest air (dawn) and the warmest (mid-afternoon) when the season isn't known. Seasons use their own. Reduced under cloud.", new AcceptableValueRange<float>(0f, 20f));
+        heat.Bind(ThermalWorld.SolarHeating, "Solar Heating", "Degrees C a black surface facing a clear midday summer sun rises above the air. Paler surfaces absorb less; other seasons' weaker sun scales this down.", new AcceptableValueRange<float>(0f, 50f));
         heat.Bind(ThermalWorld.StoredHeat, "Stored Heat", "Degrees C a black surface still holds after a full day of sun. Keeps roads and walls warm into the night.", new AcceptableValueRange<float>(0f, 30f));
         heat.Bind(ThermalWorld.StoredHeatHours, "Stored Heat Hours", "Game hours for stored heat to build up and fade.", new AcceptableValueRange<float>(0.5f, 12f));
         heat.Bind(ThermalWorld.SkyCooling, "Sky Cooling", "Degrees C a surface facing a clear sky drops below the air (strongest on clear nights).", new AcceptableValueRange<float>(0f, 15f));
@@ -103,13 +106,16 @@ public class ThermalConfigSection : IConfigSection
         heat.Bind(ThermalWorld.FusedSigmaBelow, "Fused Range Below", "Goggles and Holosun: the same, kept low so the background stays near the bottom where the trace and heat-key thresholds expect it.", new AcceptableValueRange<float>(0f, 5f));
         heat.Bind(ThermalWorld.FusedSigmaAbove, "Fused Range Above", "Goggles and Holosun: how far above the average the hot end sits.", new AcceptableValueRange<float>(0.5f, 10f));
         heat.Bind(ThermalWorld.FusedMinSpan, "Fused Minimum Span", "Degrees C. Goggles and Holosun.", new AcceptableValueRange<float>(1f, 60f));
-        heat.Bind(ThermalWorld.GainSeconds, "Auto Gain Speed", "Seconds for the display range to settle after the view changes.", new AcceptableValueRange<float>(0.1f, 5f));
+        heat.Bind(ThermalWorld.GainSeconds, "Auto Gain Speed", "T-7 and thermal scopes: seconds for the display range to settle after the view changes.", new AcceptableValueRange<float>(0.1f, 5f));
+        heat.Bind(ThermalWorld.FusedGainSeconds, "Fused Auto Gain Speed", "Goggles and Holosun: seconds for the display range to settle after the view changes. Slower keeps the picture steady when you raise the sight or a person walks into view.", new AcceptableValueRange<float>(0.1f, 10f));
         heat.Bind(ThermalWorld.SkyGainWeight, "Sky Weight", "How much sky counts towards the display range: 0 = ignored, 1 = like ground.", new AcceptableValueRange<float>(0f, 1f), advanced: true);
+        heat.Bind(ThermalWorld.HolosunFixedRange, "Holosun Steady Range", "The Holosun reads against the air temperature (2 C under it to 22 C over it, at least up to 36 C) instead of adjusting to the view, so it never re-settles when you aim or someone walks into view. Off: Fused auto gain like the goggles.");
         heat.Bind(ThermalWorld.FixedRange, "Fixed Range", "Debug: no auto gain; the display runs from 5 C under the air temperature to 25 C over it.", advanced: true);
 
         // Warm objects.
         heat.Bind(ThermalHeatLayer.Enabled, "Bodies and Gear", "Draw bodies, worn gear, weapon barrels and other warm objects at the temperatures below. Off: they read as plain surfaces.");
         heat.Bind(ThermalHeatLayer.ClothingWarmth, "Clothing Warmth", "How much of the body's heat clothing shows: 0 = air temperature, 1 = as hot as skin.", new AcceptableValueRange<float>(0f, 1f));
+        heat.Bind(ThermalHeatLayer.ExertionHeat, "Exertion Heat", "Degrees C a player's skin rises after a long sprint. Builds over about a minute of running and fades over a few minutes of rest; more of the heat also shows through clothing. 0 = off.", new AcceptableValueRange<float>(0f, 6f));
         heat.Bind(ThermalHeatLayer.GearWarmth, "Gear Warmth", "The same for worn gear (vests, rigs, backpacks, helmets).", new AcceptableValueRange<float>(0f, 1f));
         heat.Bind(ThermalHeatLayer.BarrelCPerOverheat, "Barrel Heating", "Degrees C a barrel gains per 1% of the game's weapon overheat. 2.5 puts a barrel near 100 C after about one magazine.", new AcceptableValueRange<float>(0f, 10f));
         heat.Bind(ThermalBloodHeat.Enabled, "Blood", "Fresh blood (on walls and floors, under bleeding players, and on wounds) reads warm and cools to the air temperature.");

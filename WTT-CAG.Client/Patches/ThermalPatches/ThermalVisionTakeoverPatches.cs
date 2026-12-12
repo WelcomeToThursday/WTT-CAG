@@ -48,6 +48,8 @@ public class ThermalVisionPreCullPatch : ModulePatch
         var shadows = ThermalWorld.ShadowsOn;
         QualitySettings.shadowDistance = shadows ? ThermalWorld.ShadowDistanceMetres : 0f;
 
+        if (shadows) { ThermalShadowCascades.Apply(ThermalWorld.ShadowCascadeCount); }
+
         // The model already fades distant heat into the air; the game's own distance fade would do it twice.
         var material = ThermalVisionAccess.Material(__instance);
 
@@ -68,6 +70,7 @@ public class ThermalVisionPostRenderPatch : ModulePatch
     public static void Postfix(ThermalVision __instance)
     {
         CagThermalCamera.ClearFor(__instance);
+        ThermalShadowCascades.Restore();
     }
 }
 
@@ -83,6 +86,41 @@ public class ThermalVisionDisablePatch : ModulePatch
     {
         CagThermalCamera.ClearFor(__instance);
     }
+}
+
+// The thermal cameras draw their sun shadows in fewer cascades than the player's view. Set in the
+// thermal camera's OnPreCull and put back in its OnPostRender, the same way ThermalVision handles the
+// shadow distance. If a thermal camera is switched off between the two, Plugin.Update puts the
+// player's value back before the next frame.
+internal static class ThermalShadowCascades
+{
+    private static int _saved = -1;
+    private static bool _logged;
+
+    public static void Apply(int cascades)
+    {
+        if (_saved < 0) { _saved = QualitySettings.shadowCascades; }
+
+        // Fewer than the player's own setting only: never extra shadow work.
+        var used = Mathf.Max(1, Mathf.Min(cascades, _saved));
+
+        QualitySettings.shadowCascades = used;
+
+        if (_logged) { return; }
+
+        _logged = true;
+        CagLog.Info($"[WTT-CAG] Thermal sun shadows: {used} cascade(s) (setting {cascades}, your view uses {_saved}).");
+    }
+
+    public static void Restore()
+    {
+        if (_saved < 0) { return; }
+
+        QualitySettings.shadowCascades = _saved;
+        _saved = -1;
+    }
+
+    public static void RestoreIfLeft() => Restore();
 }
 
 // ThermalVision's private fields, found by type rather than by name so a renamed field in another
