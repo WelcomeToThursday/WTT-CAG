@@ -7518,12 +7518,12 @@
       },
       "Name": "item_equipment_armor_crye_avs_blackdiv",
       "ExaminedByDefault": true,
-      "Width": 3,
+      "Width": 4,
       "Height": 4,
-      "Weight": 2.44,
-      "mousePenalty": -1,
-      "speedPenaltyPercent": -2,
-      "weaponErgonomicPenalty": 0,
+      "Weight": 4.76,
+      "mousePenalty": -3,
+      "speedPenaltyPercent": -5,
+      "weaponErgonomicPenalty": -5,
       "CanSellOnRagfair": false,
       "Slots": [
         {
@@ -7661,6 +7661,54 @@
           },
           "_proto": "64479fdf9731c8fadc0642c1",
           "_required": true
+        },
+        {
+          "_id": "6b1dbd549be8178db4ea1989",
+          "_mergeSlotWithChildren": true,
+          "_name": "Shoulder_l",
+          "_parent": "6ac13ad1b14916ebca750d16",
+          "_props": {
+            "filters": [
+              {
+                "Filter": [
+                  "6575d5b316c2762fba005824"
+                ],
+                "Plate": "6575d5b316c2762fba005824",
+                "armorColliders": [
+                  "LeftUpperArm"
+                ],
+                "armorPlateColliders": [],
+                "bluntDamageReduceFromSoftArmor": false,
+                "locked": true
+              }
+            ]
+          },
+          "_proto": "64479fdf9731c8fadc0642c1",
+          "_required": true
+        },
+        {
+          "_id": "6b1dbd5298ce9d986cea1988",
+          "_mergeSlotWithChildren": true,
+          "_name": "Shoulder_r",
+          "_parent": "6ac13ad1b14916ebca750d16",
+          "_props": {
+            "filters": [
+              {
+                "Filter": [
+                  "6575d5bd16c2762fba005828"
+                ],
+                "Plate": "6575d5bd16c2762fba005828",
+                "armorColliders": [
+                  "RightUpperArm"
+                ],
+                "armorPlateColliders": [],
+                "bluntDamageReduceFromSoftArmor": false,
+                "locked": true
+              }
+            ]
+          },
+          "_proto": "64479fdf9731c8fadc0642c1",
+          "_required": true
         }
       ]
     },
@@ -7737,6 +7785,18 @@
             "_tpl": "656fafe3498d1b7e3e071da4",
             "parentId": "6ac13b2472c937dc9f750d1d",
             "slotId": "Back_plate"
+          },
+          {
+            "_id": "6b1dbd3843c3787354ea1987",
+            "_tpl": "6575d5b316c2762fba005824",
+            "parentId": "6ac13b2472c937dc9f750d1d",
+            "slotId": "Shoulder_l"
+          },
+          {
+            "_id": "6b1dbd37c50e901f4aea1986",
+            "_tpl": "6575d5bd16c2762fba005828",
+            "parentId": "6ac13b2472c937dc9f750d1d",
+            "slotId": "Shoulder_r"
           }
         ],
         "_name": "Vest AVS Black Div Standard",

@@ -35,8 +35,14 @@
     {
       "key": "Bodywear/armoredRigs/AVS/item_equipment_armor_crye_avs_blackdiv.bundle",
       "dependencyKeys": [
+        "assets/content/items/ammo/patrons/patron_40x46_m406.bundle",
+        "assets/content/items/mods/magazines/mag_glock_glock_std_9x19_17.bundle",
         "shaders",
-        "cubemaps"
+        "cubemaps",
+        "assets/content/items/equipment/rig_spiritus_icebreaker/item_equipment_armor_spiritus_icebreaker.bundle",
+        "assets/content/items/equipment/armor_custom_thorintcar/item_equipment_armor_custom_thorintcar.bundle",
+        "assets/content/items/equipment/rig_jpc_first_gen_mil_spec_v1/item_equipment_rig_jpc_first_gen_mil_spec_v1.bundle",
+        "assets/content/items/mods/magazines/mag_stanag_magpul_pmag_gen_m3_556x45_30_blk.bundle"
       ]
     },
     {
@@ -995,8 +1001,8 @@
     {
       "key": "Clothing/Hands/leafsuit/gator_mct_hands.bundle",
       "dependencyKeys": [
-        "cubemaps",
-        "shaders"
+        "shaders",
+        "cubemaps"
       ]
     },
     {
@@ -1281,9 +1287,9 @@
     {
       "key": "Clothing/Lowers/leafsuit/goblin_oakleaf_pants.bundle",
       "dependencyKeys": [
-        "cubemaps",
         "Clothing/Uppers/leafsuit/goblin_shared.bundle",
-        "shaders"
+        "shaders",
+        "cubemaps"
       ]
     },
     {
@@ -1458,8 +1464,8 @@
     {
       "key": "Clothing/Uppers/leafsuit/gator_mct_top.bundle",
       "dependencyKeys": [
-        "cubemaps",
-        "shaders"
+        "shaders",
+        "cubemaps"
       ]
     },
     {

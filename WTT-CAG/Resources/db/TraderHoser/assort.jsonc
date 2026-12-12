@@ -1225,6 +1225,18 @@
       "parentId": "6ada0233fdbf073724a4bfb6",
       "slotId": "Back_plate"
     },
+    {
+      "_id": "6b1dc1bd8e9dfe597aea198b",
+      "_tpl": "6575d5b316c2762fba005824",
+      "parentId": "6ada0233fdbf073724a4bfb6",
+      "slotId": "Shoulder_l"
+    },
+    {
+      "_id": "6b1dc1bdb18367a306ea198a",
+      "_tpl": "6575d5bd16c2762fba005828",
+      "parentId": "6ada0233fdbf073724a4bfb6",
+      "slotId": "Shoulder_r"
+    },
 
     {
       "_id": "6ada029b6f533365e4a4bfc0", // C2R Fast FULCRUM plate carrier (MultiCam Black)
