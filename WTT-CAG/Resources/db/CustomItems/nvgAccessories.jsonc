@@ -1,0 +1,340 @@
+﻿{
+  "6b26570f771cd888fe9e8618": { // Safran AN/PAS-29B ECOTI clip-on thermal
+    "itemTplToClone": "57235b6f24597759bf5a30f1", // AN/PVS-14 (base game)
+    "parentId": "5a2c3a9486f774688b05e574",
+    "handbookParentId": "5b5f749986f774094242f199",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Headwear/nvgs/safran_ecoti_legit.bundle",
+        "rcid": ""
+      },
+      "Name": "nvg_safran_ecoti",
+      "ShortName": "ECOTI",
+      "Weight": 0.108, // 3.81 oz with its CR123 battery
+      "ConflictingItems": [],
+      "CanRequireOnRagfair": false,
+      "CanSellOnRagfair": false
+    },
+    "locales": {
+      "en": {
+        "name": "Safran AN/PAS-29B ECOTI clip-on thermal imager",
+        "shortName": "ECOTI",
+        "description": "Enhanced Clip-On Thermal Imager. Clamps in front of one objective lens of a night vision goggle and projects a 30-degree circular thermal image into that tube, overlaid on the intensified view, so heat signatures stand out through smoke, foliage and total darkness. 640x480 uncooled sensor at 60 Hz, White Hot, Black Hot and Outline modes, about 3.5 hours on a single CR123. Needs a mounting bracket made for the goggle it goes on."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false, // only goes in the ECOTI brackets' mod_mount slot
+    "modSlot": [],
+    "addtoBots": false,
+    "addtoTraders": false,
+    "traders": {},
+    "fleaPriceRoubles": 685000,
+    "handbookPriceRoubles": 612000,
+    "addtoStaticLootContainers": true,
+    "staticLootContainers": [
+      { "containerName": "LOOTCONTAINER_AIRDROP_WEAPON_CRATE", "probability": 6 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_4X4", "probability": 2 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_5X2", "probability": 2 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_6X3", "probability": 1 }
+    ],
+    "addtoItemBlacklist": true,
+    "addWeaponPreset": false,
+    "weaponPresets": []
+  },
+  "6b26eb705ee9038bad6c7a2d": { // ECOTI bracket - PNV-57
+    "itemTplToClone": "5a16b8a9fcdbcb00165aa6ca", // Norotos Titanium Advanced Tactical Mount (base game)
+    "parentId": "55818b224bdc2dde698b456f",
+    "handbookParentId": "5b5f749986f774094242f199",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Headwear/nvgs/mounts/ecoti_mount_nvg-57.bundle",
+        "rcid": ""
+      },
+      "Name": "mount_ecoti_pnv57",
+      "ShortName": "ECOTI PNV-57",
+      "Weight": 0.025,
+      "Width": 1,
+      "Height": 1,
+      "ConflictingItems": [],
+      "CanRequireOnRagfair": false,
+      "CanSellOnRagfair": false,
+      "Slots": [
+        {
+          "_name": "mod_mount",
+          "_id": "6b267a9078b3fc325f4d3cab",
+          "_parent": "6b26eb705ee9038bad6c7a2d",
+          "_props": {
+            "filters": [
+              {
+                "Shift": 0,
+                "Filter": [
+                  "6b26570f771cd888fe9e8618" // ECOTI
+                ]
+              }
+            ]
+          },
+          "_required": false,
+          "_mergeSlotWithChildren": false,
+          "_proto": "55d30c4c4bdc2db4468b457e"
+        }
+      ]
+    },
+    "locales": {
+      "en": {
+        "name": "ECOTI mounting bracket for PNV-57E",
+        "shortName": "ECOTI PNV-57",
+        "description": "Bracket that holds a Safran ECOTI clip-on thermal imager in front of one objective lens of a Cold War PNV-57 driver's goggle. Not a Safran part: a machined adapter band clamped around the PNV-57's objective housing."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false, // on the PNV-57E's tube slots (BaseGameGoggleEdits)
+    "modSlot": [],
+    "addtoBots": false,
+    "addtoTraders": false,
+    "traders": {},
+    "fleaPriceRoubles": 18500,
+    "handbookPriceRoubles": 15400,
+    "addtoStaticLootContainers": true,
+    "staticLootContainers": [
+      { "containerName": "LOOTCONTAINER_AIRDROP_WEAPON_CRATE", "probability": 8 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_4X4", "probability": 4 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_5X2", "probability": 4 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_6X3", "probability": 2 }
+    ],
+    "addWeaponPreset": false,
+    "weaponPresets": []
+  },
+  "6b26b52d3a90c4885eca76c7": { // ECOTI bracket - PNV-10T
+    "itemTplToClone": "5a16b8a9fcdbcb00165aa6ca", // Norotos Titanium Advanced Tactical Mount (base game)
+    "parentId": "55818b224bdc2dde698b456f",
+    "handbookParentId": "5b5f749986f774094242f199",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Headwear/nvgs/mounts/ecoti_mount_pvn-10t.bundle",
+        "rcid": ""
+      },
+      "Name": "mount_ecoti_pnv10t",
+      "ShortName": "ECOTI PNV-10T",
+      "Weight": 0.025,
+      "Width": 1,
+      "Height": 1,
+      "ConflictingItems": [],
+      "CanRequireOnRagfair": false,
+      "CanSellOnRagfair": false,
+      "Slots": [
+        {
+          "_name": "mod_mount",
+          "_id": "6b2629827396c38d32d05484",
+          "_parent": "6b26b52d3a90c4885eca76c7",
+          "_props": {
+            "filters": [
+              {
+                "Shift": 0,
+                "Filter": [
+                  "6b26570f771cd888fe9e8618" // ECOTI
+                ]
+              }
+            ]
+          },
+          "_required": false,
+          "_mergeSlotWithChildren": false,
+          "_proto": "55d30c4c4bdc2db4468b457e"
+        }
+      ]
+    },
+    "locales": {
+      "en": {
+        "name": "ECOTI mounting bracket for PNV-10T",
+        "shortName": "ECOTI PNV-10T",
+        "description": "Bracket that holds a Safran ECOTI clip-on thermal imager in front of one objective lens of the PNV-10T. Not a Safran part: a machined adapter band clamped around the PNV-10T's objective housing."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false, // on the PNV-10T's tube slot (BaseGameGoggleEdits)
+    "modSlot": [],
+    "addtoBots": false,
+    "addtoTraders": false,
+    "traders": {},
+    "fleaPriceRoubles": 18500,
+    "handbookPriceRoubles": 15400,
+    "addtoStaticLootContainers": true,
+    "staticLootContainers": [
+      { "containerName": "LOOTCONTAINER_AIRDROP_WEAPON_CRATE", "probability": 8 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_4X4", "probability": 4 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_5X2", "probability": 4 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_6X3", "probability": 2 }
+    ],
+    "addWeaponPreset": false,
+    "weaponPresets": []
+  },
+  "6b264641136ebfb7b25064df": { // ECOTI bracket - PVS-14
+    "itemTplToClone": "5a16b8a9fcdbcb00165aa6ca", // Norotos Titanium Advanced Tactical Mount (base game)
+    "parentId": "55818b224bdc2dde698b456f",
+    "handbookParentId": "5b5f749986f774094242f199",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Headwear/nvgs/mounts/ecoti_mount_pvs-14.bundle",
+        "rcid": ""
+      },
+      "Name": "mount_ecoti_pvs14",
+      "ShortName": "ECOTI PVS-14",
+      "Weight": 0.025,
+      "Width": 1,
+      "Height": 1,
+      "ConflictingItems": [],
+      "CanRequireOnRagfair": false,
+      "CanSellOnRagfair": false,
+      "Slots": [
+        {
+          "_name": "mod_mount",
+          "_id": "6b26a309db9ab04d72cf0a60",
+          "_parent": "6b264641136ebfb7b25064df",
+          "_props": {
+            "filters": [
+              {
+                "Shift": 0,
+                "Filter": [
+                  "6b26570f771cd888fe9e8618" // ECOTI
+                ]
+              }
+            ]
+          },
+          "_required": false,
+          "_mergeSlotWithChildren": false,
+          "_proto": "55d30c4c4bdc2db4468b457e"
+        }
+      ]
+    },
+    "locales": {
+      "en": {
+        "name": "ECOTI mounting bracket for PVS-14 / N-15",
+        "shortName": "ECOTI PVS-14",
+        "description": "Bracket that holds a Safran ECOTI clip-on thermal imager in front of one objective lens of the AN/PVS-14 or the Armasight N-15. Clamps at the infinity focus stop ring of the objective."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false, // on the N-15's tube slots (BaseGameGoggleEdits); PVS-14 when it gets slots
+    "modSlot": [],
+    "addtoBots": false,
+    "addtoTraders": false,
+    "traders": {},
+    "fleaPriceRoubles": 18500,
+    "handbookPriceRoubles": 15400,
+    "addtoStaticLootContainers": true,
+    "staticLootContainers": [
+      { "containerName": "LOOTCONTAINER_AIRDROP_WEAPON_CRATE", "probability": 8 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_4X4", "probability": 4 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_5X2", "probability": 4 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_6X3", "probability": 2 }
+    ],
+    "addWeaponPreset": false,
+    "weaponPresets": []
+  },
+  "6b26bd9df390ce1798de7c92": { // ECOTI bracket - PVS-31
+    "itemTplToClone": "5a16b8a9fcdbcb00165aa6ca", // Norotos Titanium Advanced Tactical Mount (base game)
+    "parentId": "55818b224bdc2dde698b456f",
+    "handbookParentId": "5b5f749986f774094242f199",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Headwear/nvgs/mounts/ecoti_mount_pvs-31.bundle",
+        "rcid": ""
+      },
+      "Name": "mount_ecoti_pvs31",
+      "ShortName": "ECOTI PVS-31",
+      "Weight": 0.025,
+      "Width": 1,
+      "Height": 1,
+      "ConflictingItems": [],
+      "CanRequireOnRagfair": false,
+      "CanSellOnRagfair": false,
+      "Slots": [
+        {
+          "_name": "mod_mount",
+          "_id": "6b26db7bc6b7449e4bd05eee",
+          "_parent": "6b26bd9df390ce1798de7c92",
+          "_props": {
+            "filters": [
+              {
+                "Shift": 0,
+                "Filter": [
+                  "6b26570f771cd888fe9e8618" // ECOTI
+                ]
+              }
+            ]
+          },
+          "_required": false,
+          "_mergeSlotWithChildren": false,
+          "_proto": "55d30c4c4bdc2db4468b457e"
+        }
+      ]
+    },
+    "locales": {
+      "en": {
+        "name": "ECOTI mounting bracket for PVS-31 / GPNVG-18",
+        "shortName": "ECOTI PVS-31",
+        "description": "Bracket that holds a Safran ECOTI clip-on thermal imager in front of one objective lens of the AN/PVS-31 BNVD or the GPNVG-18. A band clamp wrapping one objective housing."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false, // on the GPNVG-18's tube slots (BaseGameGoggleEdits); PVS-31/DTNVS when they get slots
+    "modSlot": [],
+    "addtoBots": false,
+    "addtoTraders": false,
+    "traders": {},
+    "fleaPriceRoubles": 18500,
+    "handbookPriceRoubles": 15400,
+    "addtoStaticLootContainers": true,
+    "staticLootContainers": [
+      { "containerName": "LOOTCONTAINER_AIRDROP_WEAPON_CRATE", "probability": 8 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_4X4", "probability": 4 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_5X2", "probability": 4 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_6X3", "probability": 2 }
+    ],
+    "addWeaponPreset": false,
+    "weaponPresets": []
+  },
+  "6b269baaac05933d51e751e6": { // MATBOCK Tarsier Eclipse
+    "itemTplToClone": "5a16b8a9fcdbcb00165aa6ca", // Norotos Titanium Advanced Tactical Mount (base game)
+    "parentId": "55818b224bdc2dde698b456f",
+    "handbookParentId": "5b5f749986f774094242f199",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Headwear/nvgs/tarsier_iris.bundle",
+        "rcid": ""
+      },
+      "Name": "nvg_matbock_tarsier_eclipse",
+      "ShortName": "Tarsier",
+      "Weight": 0.03,
+      "Width": 1,
+      "Height": 1,
+      "ConflictingItems": [],
+      "CanRequireOnRagfair": false,
+      "CanSellOnRagfair": false,
+      "Slots": []
+    },
+    "locales": {
+      "en": {
+        "name": "MATBOCK Tarsier Eclipse NVG iris",
+        "shortName": "Tarsier",
+        "description": "Adjustable iris that fits over a night vision objective lens, in a protective rubber housing with a replaceable Gorilla Glass sacrificial lens. Closing the iris cuts the light reaching the tube and deepens the depth of field, so near and far stay in focus at the same time without refocusing (from about 18 inches to infinity). Open it as the light fades."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false, // on the GPNVG-18's and N-15's tube slots (BaseGameGoggleEdits)
+    "modSlot": [],
+    "addtoBots": false,
+    "addtoTraders": false,
+    "traders": {},
+    "fleaPriceRoubles": 64000,
+    "handbookPriceRoubles": 55600,
+    "addtoStaticLootContainers": true,
+    "staticLootContainers": [
+      { "containerName": "LOOTCONTAINER_AIRDROP_WEAPON_CRATE", "probability": 10 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_4X4", "probability": 5 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_5X2", "probability": 5 },
+      { "containerName": "LOOTCONTAINER_WEAPON_BOX_6X3", "probability": 2 }
+    ],
+    "addWeaponPreset": false,
+    "weaponPresets": []
+  }
+}

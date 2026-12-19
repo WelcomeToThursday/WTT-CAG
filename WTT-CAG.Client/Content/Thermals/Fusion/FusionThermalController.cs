@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using BSG.CameraEffects;
 using UnityEngine;
 using WTT_CAG.Client.Config;
@@ -162,7 +162,9 @@ public class FusionThermalController : MonoBehaviour
         if (!_overlayCamera) { return; }
 
         _overlayCamera!.Active = tubeOn;
-        _overlayCamera.SetCameraEnabled(PostUpscaleActive);
+
+        // With the display path the composite goes into Borkel's renderer instead.
+        _overlayCamera.SetCameraEnabled(PostUpscaleActive && !FusionThermalOverlay.DisplayPathActive);
     }
 
     private void UpdateHud(bool tubeOn)

@@ -200,7 +200,7 @@ internal sealed class CagThermalCamera : MonoBehaviour
         if (heatMaterial)
         {
             buffer.SetRenderTarget(_heat!);
-            ThermalHeatLayer.Draw(buffer, _camera!, heatMaterial!);
+            ThermalHeatLayer.Draw(buffer, _camera!, heatMaterial!, _heat!, _heat!.width, _heat.height);
         }
 
         // The view's temperature spread, then the display range eased towards it.
@@ -225,10 +225,12 @@ internal sealed class CagThermalCamera : MonoBehaviour
         buffer.SetGlobalTexture(AgcPrevId, previous);
         buffer.SetGlobalVector(AgcParamsId, new Vector4(below, above, Mathf.Max(span, 1f), blend));
         // The Holosun reads against the air temperature rather than the view: it never re-adjusts as
-        // the sight comes up or a person walks in, and anything near air temperature stays clear.
+        // the sight comes up or a person walks in. The cold end sits 12 C under the air so shaded and
+        // sky-cooled surfaces (often 5-10 C under it) still show as a picture instead of all black;
+        // things near air temperature stay under the trace threshold and stay clear.
         if (holosun && ThermalWorld.HolosunFixedRange.Value)
         {
-            buffer.SetGlobalVector(AgcFixedId, new Vector4(1f, air - 2f, Mathf.Max(air + 22f, 36f), 0f));
+            buffer.SetGlobalVector(AgcFixedId, new Vector4(1f, air - 12f, Mathf.Max(air + 22f, 36f), 0f));
             buffer.SetGlobalVector(AgcParamsId, new Vector4(below, above, Mathf.Max(span, 1f), 1f));
         }
         else

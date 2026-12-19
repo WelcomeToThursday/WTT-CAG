@@ -187,7 +187,7 @@
         "probability": 1
       }
     ],
-    
+
     "addWeaponPreset": false,
     "weaponPresets": []
   },
@@ -437,5 +437,72 @@
     ],
     "addWeaponPreset": false,
     "weaponPresets": []
+  },
+  "6b2593ad6b2ffc768a547048": { // Steiner AN/PVS-21 LPNVG
+    "itemTplToClone": "5c066e3a0db834001b7353f0",
+    "parentId": "5a2c3a9486f774688b05e574",
+    "handbookParentId": "5b5f749986f774094242f199",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Headwear/nvgs/pvs_21.bundle",
+        "rcid": ""
+      },
+      "Name": "nvg_steiner_pvs21",
+      "ConflictingItems": [
+        "5a16b672fcdbcb001912fa83",
+        "5a16b7e1fcdbcb00165aa6c9",
+        "5e00cdd986f7747473332240",
+        "5e01f37686f774773c6f6c15"
+      ],
+      "CanRequireOnRagfair": false,
+      "CanSellOnRagfair": false,
+      "HasHinge": true,
+      "Mask": "Binocular",
+      "Color": {
+        "r": 70,
+        "g": 225,
+        "b": 230,
+        "a": 0
+      }
+    },
+    "locales": {
+      "en": {
+        "name": "Steiner AN/PVS-21 low profile night vision goggles",
+        "shortName": "AN/PVS-21",
+        "description": "Low profile dual-tube night vision goggle built for special operations in the air, on the water and on land. Folded optics put the objective lenses below the eyepieces, so the goggle sits 3-4 inches closer to the face than conventional goggles, and see-through windows above the eyepieces keep the unaided view around the 40-degree intensified image. Runs on a single AA battery."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": true,
+    "modSlot": [
+      "mod_nvg"
+    ],
+    "addtoTraders": false,
+    "traders": {
+    },
+    "fleaPriceRoubles": 1005578,
+    "handbookPriceRoubles": 1216742,
+    "addtoStaticLootContainers": true,
+    "staticLootContainers": [
+      {
+        "containerName": "LOOTCONTAINER_AIRDROP_WEAPON_CRATE",
+        "probability": 17
+      },
+      {
+        "containerName": "LOOTCONTAINER_WEAPON_BOX_4X4",
+        "probability": 6
+      },
+      {
+        "containerName": "LOOTCONTAINER_WEAPON_BOX_5X2",
+        "probability": 5
+      },
+      {
+        "containerName": "LOOTCONTAINER_WEAPON_BOX_6X3",
+        "probability": 1
+      }
+    ],
+    "addWeaponPreset": false,
+    "weaponPresets": []
   }
+
 }

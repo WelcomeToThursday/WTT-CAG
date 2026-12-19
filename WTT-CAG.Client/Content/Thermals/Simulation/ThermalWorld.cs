@@ -15,9 +15,11 @@ namespace WTT_CAG.Client.Content.Thermals.Simulation;
 // air between sensor and target. Worked out once per frame from the game's time of day (TOD_Sky) and
 // weather (WeatherController), and handed to ThermalScene.shader as a few global vectors.
 //
-// Season (GameWorld.SeasonsController): the game's weather temperature doesn't follow the season and
-// its sun runs a summer path all year, so each season sets the air temperature (mean and day/night
-// swing) and how strongly the sun heats. Snow on the ground (winter, early spring) can't be above 0 C.
+// Season (GameWorld.SeasonsController): the game's weather temperature doesn't follow the season, so
+// each season sets the air temperature (mean and day/night swing). The game's sun runs a summer path
+// all year; with RealSun on (the default) it follows the season's real path, and only snow's
+// reflectance cuts the heating further. With it off, each season also scales how strongly the sun
+// heats. Snow on the ground (winter, early spring) can't be above 0 C.
 //
 //   surface C  = air + absorbed x (sun gain x facing the sun x lit + stored heat) - sky cooling x sky seen
 //                (green surfaces - leaves, grass - absorb a third as much: they sweat the heat off)
@@ -76,6 +78,21 @@ internal static class ThermalWorld
     // ── Current state ───────────────────────────────────────────────────────
 
     public static float AirC { get; private set; } = 15f;
+
+    // True once Refresh has worked the environment out in this raid.
+    public static bool Refreshed => _refreshedWorld != null && _refreshedWorld == Singleton<GameWorld>.Instance;
+    private static GameWorld? _refreshedWorld;
+
+    // The season's mean air temperature (C), for things that need it while no thermal device runs.
+    public static float? SeasonAirC(ESeasonStatus? status) => status is { } s && ClimateFor(s) is { } climate ? climate.MeanC + SeasonOffset.Value : null;
+
+    // For things drawn on top of the scene model (footprints, glass): how much snow lies on the
+    // ground (0-1), how far a surface open to the sky cools below the air, how far full sun warms
+    // one above it, and the sky's own temperature (C).
+    public static float SnowCover => _snow;
+    public static float SkyCoolingC => _skyCooling;
+    public static float SunGainC => _sunGain;
+    public static float SkyC => _skyC;
 
     private static float _hour = 12f;
     private static float _sunGain;
@@ -138,7 +155,7 @@ internal static class ThermalWorld
 
         _loggedSeasonWorld = world;
         CagLog.Info(_season is { } climate
-            ? $"[WTT-CAG] Thermal model: season {seasons.Status} - air around {climate.MeanC + SeasonOffset.Value:F0} C (swing {climate.SwingC:F0} C), sun {climate.Sun:P0} of summer, snow {_snow:F2}."
+            ? $"[WTT-CAG] Thermal model: season {seasons.Status} - air around {climate.MeanC + SeasonOffset.Value:F0} C (swing {climate.SwingC:F0} C), sun {(Content.Celestial.RealSun.Enabled.Value ? "on its seasonal path" : $"{climate.Sun:P0} of summer")}, snow {_snow:F2}."
             : $"[WTT-CAG] Thermal model: season {seasons.Status} not recognised - using the Air Temperature setting.");
     }
 
@@ -169,6 +186,7 @@ internal static class ThermalWorld
 
         ReadTimeOfDay();
         ReadWeather();
+        _refreshedWorld = Singleton<GameWorld>.Instance;
 
         var windFactor = 1f / (1f + 0.1f * _wind);
         var clear01 = 1f - _cloud01;
@@ -290,8 +308,10 @@ internal static class ThermalWorld
         }
     }
 
-    // How strongly the sun heats this season, relative to summer.
-    private static float SeasonSun => _season?.Sun ?? 1f;
+    // How strongly the sun heats this season, relative to summer. With the real sun path the low winter
+    // sun already heats less (lower beam, more air); snow still reflects most of it (absorbs about a
+    // fifth to a third of what bare ground does).
+    private static float SeasonSun => Content.Celestial.RealSun.Active ? Mathf.Lerp(1f, 0.35f, _snow) : _season?.Sun ?? 1f;
 
     // Air temperature through the day: coolest near dawn, warmest mid-afternoon.
     private static float Diurnal(float mean, float swing)
