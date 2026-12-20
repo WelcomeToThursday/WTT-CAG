@@ -265,7 +265,26 @@
       "ForbidMissingVitalParts": false,
       "ForbidNonEmptyContainers": false,
       "Grids": [],
-      "Slots": [],
+      "Slots": [
+        {
+          "_name": "mod_mount",
+          "_id": "6e4ca9ea8b6d187d19af39e1",
+          "_parent": "6af8bebd979735ba4efe9805",
+          "_props": {
+            "filters": [
+              {
+                "Shift": 0,
+                "Filter": [
+                  "6b264641136ebfb7b25064df"
+                ]
+              }
+            ]
+          },
+          "_required": false,
+          "_mergeSlotWithChildren": false,
+          "_proto": "55d30c4c4bdc2db4468b457e"
+        }
+      ],
       "Accuracy": 0,
       "BlocksCollapsible": false,
       "BlocksFolding": false,

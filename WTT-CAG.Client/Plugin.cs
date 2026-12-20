@@ -17,9 +17,11 @@ using WTT_CAG.Client.Content.Thermals.Simulation;
 using WTT_CAG.Client.Core;
 using WTT_CAG.Client.Core.HelmetAccessories;
 using WTT_CAG.Client.Core.Thermal;
+using WTT_CAG.Client.Patches.ClothingPatches;
 using WTT_CAG.Client.Patches.HelmetAccessoryPatches;
 using WTT_CAG.Client.Patches.NightVisionPatches;
 using WTT_CAG.Client.Patches.PlayerPatches;
+using WTT_CAG.Client.Patches.InventoryPatches;
 using WTT_CAG.Client.Patches.SkyPatches;
 using WTT_CAG.Client.Patches.ThermalPatches;
 using WTT_CAG.Client.Patches.ThermalVisionPatches;
@@ -82,6 +84,7 @@ public class Plugin : BaseUnityPlugin
             EnablePatch(new EmitBleedingPatch());
             EnablePatch(new PlayHitEffectPatch());
             EnablePatch(new PlayStepSoundPatch());
+            EnablePatch(new InventoryScreenClosePatch());
             EnablePatch(new SprintStepSoundPatch());
             FootprintDecals.Install();
 
@@ -93,6 +96,9 @@ public class Plugin : BaseUnityPlugin
 
         // The sun's seasonal path needs nothing from the bundle.
         EnablePatch(new RealSunPatch());
+
+        // Clothing icons: vanilla's renderer jams for the session if the clothing screen closes mid-batch.
+        EnablePatch(new ClothingIconRenderPatch());
 
         EnableHelmetAccessories();
     }

@@ -4,7 +4,6 @@ using System.Text;
 using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
-using UnityEngine;
 using WTT_CAG.Client.Config;
 using WTT_CAG.Client.Core;
 
@@ -17,8 +16,9 @@ namespace WTT_CAG.Client.Content.Goggles;
 //
 // Read from the goggle's tube slots (set up server-side in BaseGameGoggleEdits): a Tarsier Eclipse
 // sits in a tube slot directly; an ECOTI sits in an ECOTI bracket that sits in a tube slot. Each
-// goggle's slots are mapped to tubes by where they are on the model. The debug setting "Test Tarsier
-// Tubes", when filled in, overrides the Tarsiers so the iris can be tried on any goggle.
+// goggle's slots are mapped to tubes by where they are on the model. Read again only when your gear
+// can have changed (InventoryWatch: the inventory screen closed, or a new raid). The debug setting
+// "Test Tarsier Tubes", when filled in, overrides the Tarsiers so the iris can be tried on any goggle.
 internal static class TubeAccessories
 {
     public const int MaxTubes = 4;
@@ -58,6 +58,9 @@ internal static class TubeAccessories
         ["67506ca81f18589016006aa6"] = new Layout("PNV-57E", 2, new Dictionary<string, int> { ["mod_mount_000"] = 0, ["mod_mount_001"] = 1 }),
         // PNV-10T
         ["5c0696830db834001d23f5da"] = new Layout("PNV-10T", 1, new Dictionary<string, int> { ["mod_mount"] = 0 }),
+        // PVS-14 + SkeetIR on a dual mount: the SkeetIR is the left eye, the PVS-14 (and its mod_mount,
+        // at x=+0.031 on the model) the right.
+        ["6af8bebd979735ba4efe9805"] = new Layout("PVS-14 + SkeetIR", 2, new Dictionary<string, int> { ["mod_mount"] = 1 }),
     };
 
     // A Tarsier Eclipse on this tube.
@@ -73,9 +76,7 @@ internal static class TubeAccessories
     public static bool AnyTarsier { get; private set; }
     public static bool AnyEcoti { get; private set; }
 
-    // The goggle is re-read twice a second: attachments only change in the inventory.
-    private const float ScanInterval = 0.5f;
-    private static float _nextScan;
+    private static int _readAt = -1;
     private static string? _lastTest;
     private static string? _lastSummary;
 
@@ -85,10 +86,12 @@ internal static class TubeAccessories
         var test = NightVisionConfigSection.TestTarsierTubes?.Value;
         var testChanged = test != _lastTest;
 
-        if (!testChanged && Time.unscaledTime < _nextScan) { return; }
+        var version = InventoryWatch.Version;
+
+        if (!testChanged && version == _readAt) { return; }
 
         _lastTest = test;
-        _nextScan = Time.unscaledTime + ScanInterval;
+        _readAt = version;
 
         Array.Clear(Tarsier, 0, MaxTubes);
         Array.Clear(EcotiBracket, 0, MaxTubes);

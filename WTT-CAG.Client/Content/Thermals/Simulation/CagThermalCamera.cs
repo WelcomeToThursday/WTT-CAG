@@ -127,6 +127,9 @@ internal sealed class CagThermalCamera : MonoBehaviour
 
         if (!material || !_camera) { return; }
 
+        // Your own helmet, cover and goggle stay out of this camera's view, as they do in your own.
+        OwnHeadGear.Hide();
+
         ThermalWorld.Refresh();
         EnsureBuffers();
         EnsureTextures();
@@ -153,6 +156,8 @@ internal sealed class CagThermalCamera : MonoBehaviour
     // a camera whose thermal is switched off mid-way never runs a stale frame.
     public void Clear()
     {
+        OwnHeadGear.Restore();
+
         if (_sceneShared)
         {
             Shader.SetGlobalFloat(SceneColorOnId, 0f);

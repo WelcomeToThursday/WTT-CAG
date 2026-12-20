@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using EFT.InventoryLogic;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.Rendering;
 using WTT_CAG.Client.Core;
@@ -29,6 +31,16 @@ namespace WTT_CAG.Client.Content.Thermals.Fusion;
 // up the hierarchy, so a mount on the handguard is a fitting and the suppressor on a muzzle adapter is
 // a suppressor. Weapon parts are depth-tested much more tightly than bodies, so a barrel only shows
 // through a handguard's cut-outs, not through its skin.
+//
+// Each attachment then runs on its own numbers, from the item itself - the same HeatFactor and
+// CoolFactor the game's overheat uses:
+//   HeatFactor  how much heat it makes or takes in (a suppressor that heats the gun faster than
+//               another is hotter itself): its share of the barrel's excess is scaled by it.
+//   CoolFactor  how readily it sheds heat (a vented handguard against a closed one): its cooling
+//               time is divided by it, so above 1 it sheds heat faster, below 1 it keeps it.
+// The barrel itself stays the game's own overheat, which already multiplies in every attachment's
+// factors (and the gun's own HeatFactorGun / CoolFactorGun). Parts with no item of their own (the
+// weapon's base mesh: lower receiver, bolt, trigger) use the base numbers.
 internal static class ThermalWeaponHeat
 {
     private const float ScanInterval = 2f;
@@ -87,17 +99,37 @@ internal static class ThermalWeaponHeat
     // A weapon's parts are millimetres apart: only the surface the camera sees may pass.
     private static readonly Vector4 WeaponSlack = new(0.004f, 0.004f, 0f, 0f);
 
+    // One attachment (or the weapon's own base), with the response its kind and its item give it.
+    private sealed class PartState(Part part, float share, float heatTau, float coolTau, string label)
+    {
+        public readonly Part Part = part;
+        public readonly float Share = share;
+        public readonly float HeatTau = heatTau;
+        public readonly float CoolTau = coolTau;
+        public readonly string Label = label;
+        public float Excess;
+    }
+
     private sealed class Tracked(WeaponPrefab prefab)
     {
         public readonly WeaponPrefab Prefab = prefab;
-        public readonly List<(Renderer Renderer, Part Part)> Parts = new();
-        public readonly float[] Excess = new float[PartCount];
+        public readonly List<(Renderer Renderer, PartState State)> Parts = new();
+
+        // By attachment item ID (and kind), so heat carries over when the parts are rebuilt.
+        public readonly Dictionary<string, PartState> States = new();
         public float BarrelExcess;
         public Transform? Breech;
         public Transform? Muzzle;
         public float GasT = -1f;
         public bool Seen;
     }
+
+    // The weapon item behind a prefab: the attachments and their HeatFactor / CoolFactor.
+    private static readonly AccessTools.FieldRef<WeaponPrefab, Weapon>? WeaponData = FindWeaponData();
+
+    // The game's factors are around 0.8-1.3; anything far outside is a typo in an item's data.
+    private const float MinFactor = 0.25f;
+    private const float MaxFactor = 4f;
 
     private static readonly Dictionary<WeaponPrefab, Tracked> Weapons = new();
     private static readonly List<WeaponPrefab> Dead = new();
@@ -136,11 +168,12 @@ internal static class ThermalWeaponHeat
         {
             if (weapon.BarrelExcess < MinExcessC && MaxLagged(weapon) < MinExcessC) { continue; }
 
-            foreach (var (renderer, part) in weapon.Parts)
+            foreach (var (renderer, state) in weapon.Parts)
             {
                 if (!renderer || !renderer.enabled || !renderer.isVisible || !renderer.gameObject.activeInHierarchy) { continue; }
 
-                var excess = part == Part.Barrel ? weapon.BarrelExcess : weapon.Excess[(int)part];
+                var part = state.Part;
+                var excess = part == Part.Barrel ? weapon.BarrelExcess : state.Excess;
 
                 if (excess < MinExcessC) { continue; }
 
@@ -184,7 +217,7 @@ internal static class ThermalWeaponHeat
     private static float MaxLagged(Tracked weapon)
     {
         var max = 0f;
-        foreach (var e in weapon.Excess) { max = Mathf.Max(max, e); }
+        foreach (var state in weapon.States.Values) { max = Mathf.Max(max, state.Excess); }
         return max;
     }
 
@@ -219,14 +252,15 @@ internal static class ThermalWeaponHeat
 
             if (dt <= 0f) { continue; }
 
-            for (var i = 1; i < PartCount; i++)
+            foreach (var state in weapon.States.Values)
             {
-                var (share, heatTau, coolTau) = Response[i];
-                var target = weapon.BarrelExcess * share;
-                var current = weapon.Excess[i];
-                var tau = target > current ? heatTau : coolTau;
+                if (state.Part == Part.Barrel) { continue; }
 
-                weapon.Excess[i] = tau <= 0f ? target : current + (target - current) * (1f - Mathf.Exp(-dt / tau));
+                var target = weapon.BarrelExcess * state.Share;
+                var current = state.Excess;
+                var tau = target > current ? state.HeatTau : state.CoolTau;
+
+                state.Excess = tau <= 0f ? target : current + (target - current) * (1f - Mathf.Exp(-dt / tau));
             }
         }
     }
@@ -276,6 +310,16 @@ internal static class ThermalWeaponHeat
 
         var root = weapon.Prefab.transform;
 
+        // Which attachment item each part of the model is.
+        ModRoots.Clear();
+
+        var item = WeaponData != null ? ReadWeapon(weapon.Prefab) : null;
+
+        if (item != null) { MapMods(root, item); }
+
+        var previous = new Dictionary<string, PartState>(weapon.States);
+        weapon.States.Clear();
+
         RendererBuffer.Clear();
         weapon.Prefab.GetComponentsInChildren(false, RendererBuffer);
 
@@ -286,7 +330,21 @@ internal static class ThermalWeaponHeat
 
             if (!IsMesh(renderer)) { continue; }
 
-            weapon.Parts.Add((renderer, Classify(renderer.transform, root)));
+            var part = Classify(renderer.transform, root);
+            var mod = ModOf(renderer.transform, root);
+            var key = (mod != null ? mod.Id.ToString() : "base") + "/" + part;
+
+            if (!weapon.States.TryGetValue(key, out var state))
+            {
+                state = NewState(part, mod);
+
+                // Keep the heat it had before the rebuild.
+                if (previous.TryGetValue(key, out var old)) { state.Excess = old.Excess; }
+
+                weapon.States.Add(key, state);
+            }
+
+            weapon.Parts.Add((renderer, state));
         }
 
         // Bore axis: from the barrel's slot (the breech face) to the barrel's own fireport, not a
@@ -320,6 +378,122 @@ internal static class ThermalWeaponHeat
                 weapon.GasT = Mathf.Clamp01(Vector3.Dot(gasBlock!.position - breech, bore) / lengthSq);
             }
         }
+    }
+
+    // ── Attachment items ────────────────────────────────────────────────────
+
+    private static readonly Dictionary<Transform, Mod> ModRoots = new();
+
+    private static PartState NewState(Part part, Mod? mod)
+    {
+        var (share, heatTau, coolTau) = Response[(int)part];
+
+        if (mod == null || part == Part.Barrel) { return new PartState(part, share, heatTau, coolTau, part.ToString()); }
+
+        var heat = Mathf.Clamp(Factor(() => mod.HeatFactor), MinFactor, MaxFactor);
+        var cool = Mathf.Clamp(Factor(() => mod.CoolFactor), MinFactor, MaxFactor);
+
+        return new PartState(part, share * heat, heatTau, coolTau / cool, $"{part} {mod.ShortName} (heat x{heat:F2}, cool x{cool:F2})");
+    }
+
+    private static float Factor(Func<float> read)
+    {
+        try
+        {
+            var value = read();
+            return value > 0f && !float.IsNaN(value) ? value : 1f;
+        }
+        catch
+        {
+            return 1f;
+        }
+    }
+
+    private static AccessTools.FieldRef<WeaponPrefab, Weapon>? FindWeaponData()
+    {
+        try
+        {
+            return AccessTools.FieldRefAccess<WeaponPrefab, Weapon>("_weaponData");
+        }
+        catch (Exception e)
+        {
+            Plugin.logger?.LogWarning($"[WTT-CAG] Weapon heat: can't read WeaponPrefab._weaponData ({e.Message}) - every attachment uses the base heat numbers.");
+            return null;
+        }
+    }
+
+    private static Weapon? ReadWeapon(WeaponPrefab prefab)
+    {
+        try
+        {
+            return WeaponData!(prefab);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    // Walks the item's slots alongside the model: each slot's transform (named as the slot) holds
+    // the attachment's model, which holds that attachment's own slots.
+    private static void MapMods(Transform itemRoot, CompoundItem item)
+    {
+        foreach (var slot in item.Slots)
+        {
+            if (slot?.ContainedItem is not Mod mod) { continue; }
+
+            var slotTransform = FindSlot(itemRoot, slot.ID);
+
+            if (slotTransform == null) { continue; }
+
+            for (var i = 0; i < slotTransform.childCount; i++)
+            {
+                var child = slotTransform.GetChild(i);
+
+                if (child.name.StartsWith("mod_", StringComparison.OrdinalIgnoreCase)) { continue; }
+
+                ModRoots[child] = mod;
+                MapMods(child, mod);
+                break;
+            }
+        }
+    }
+
+    // The shallowest transform under itemRoot named as the slot, not inside another attachment.
+    private static Transform? FindSlot(Transform itemRoot, string slotId)
+    {
+        SlotQueue.Clear();
+        SlotQueue.Enqueue(itemRoot);
+
+        while (SlotQueue.Count > 0)
+        {
+            var t = SlotQueue.Dequeue();
+
+            for (var i = 0; i < t.childCount; i++)
+            {
+                var child = t.GetChild(i);
+
+                if (child.name.Equals(slotId, StringComparison.OrdinalIgnoreCase)) { return child; }
+
+                // A slot's children are attachments with slots of their own.
+                if (!child.name.StartsWith("mod_", StringComparison.OrdinalIgnoreCase)) { SlotQueue.Enqueue(child); }
+            }
+        }
+
+        return null;
+    }
+
+    private static readonly Queue<Transform> SlotQueue = new();
+
+    // The nearest attachment item above a renderer, or null for the weapon's own base.
+    private static Mod? ModOf(Transform transform, Transform root)
+    {
+        for (var t = transform; t != null && t != root; t = t.parent)
+        {
+            if (ModRoots.TryGetValue(t, out var mod)) { return mod; }
+        }
+
+        return null;
     }
 
     private static Part Classify(Transform transform, Transform root)
@@ -404,6 +578,16 @@ internal static class ThermalWeaponHeat
             hottest = Mathf.Max(hottest, weapon.BarrelExcess);
         }
 
-        return $"{Weapons.Count} weapons ({PartsKnown} parts), {hot} warm, hottest barrel {ThermalWorld.AirC + hottest:F0} C at the throat";
+        var tuned = 0;
+
+        foreach (var weapon in Weapons.Values)
+        {
+            foreach (var state in weapon.States.Values)
+            {
+                if (state.Label.Contains("(heat")) { tuned++; }
+            }
+        }
+
+        return $"{Weapons.Count} weapons ({PartsKnown} parts, {tuned} attachments on their own heat/cool factors), {hot} warm, hottest barrel {ThermalWorld.AirC + hottest:F0} C at the throat";
     }
 }
