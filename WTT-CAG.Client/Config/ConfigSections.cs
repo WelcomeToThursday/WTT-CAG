@@ -3,16 +3,18 @@ using WTT_CAG.Client.Core.Thermal;
 
 namespace WTT_CAG.Client.Config;
 
-// F12 layout. Release builds show only Thermal. Debug builds add the "(debug)" sections, which sort
+// F12 layout. Release builds show Thermal and World. Debug builds add the "(debug)" sections, which sort
 // after it: General, Holosun Optic, one per goggle, and Helmet Accessories.
 internal static class ConfigSections
 {
     public const string Thermal = "Thermal";
+    public const string World = "World";
     public const string DebugGeneral = "Thermal (debug) - General";
     public const string DebugHolosun = "Thermal (debug) - Holosun Optic";
     public const string DebugHeatModel = "Thermal (debug) - Heat Model";
     public const string DebugGogglePrefix = "Thermal (debug) - Goggle: ";
     public const string HelmetAccessories = "Helmet Accessories (debug)";
+    public const string DebugTubeAccessories = "Thermal (debug) - Tube Accessories";
 }
 
 // Binds one section's settings in the order they are written: ConfigurationManager lists higher

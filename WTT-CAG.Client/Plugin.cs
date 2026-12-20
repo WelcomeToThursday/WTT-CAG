@@ -9,14 +9,20 @@ using UnityEngine;
 using WTT_CAG.Client.Config;
 using WTT_CAG.Client.Content.Thermals;
 using WTT_CAG.Client.Content.HelmetAccessories;
+using WTT_CAG.Client.Content.Goggles;
+using WTT_CAG.Client.Content.Ground;
+using WTT_CAG.Client.Core.Compat;
 using WTT_CAG.Client.Content.Thermals.Fusion;
 using WTT_CAG.Client.Content.Thermals.Simulation;
 using WTT_CAG.Client.Core;
 using WTT_CAG.Client.Core.HelmetAccessories;
 using WTT_CAG.Client.Core.Thermal;
+using WTT_CAG.Client.Patches.ClothingPatches;
 using WTT_CAG.Client.Patches.HelmetAccessoryPatches;
 using WTT_CAG.Client.Patches.NightVisionPatches;
 using WTT_CAG.Client.Patches.PlayerPatches;
+using WTT_CAG.Client.Patches.InventoryPatches;
+using WTT_CAG.Client.Patches.SkyPatches;
 using WTT_CAG.Client.Patches.ThermalPatches;
 using WTT_CAG.Client.Patches.ThermalVisionPatches;
 
@@ -24,6 +30,8 @@ namespace WTT_CAG.Client;
 
 [BepInPlugin(PluginConstants.Guid, PluginConstants.Name, PluginConstants.Version)]
 [BepInIncompatibility("com.lennoxp90.coti")]
+// Loads after Borkel's Realistic NVGs when it is installed, so BorkelNvg.Check() can find it.
+[BepInDependency(BorkelNvg.Guid, BepInDependency.DependencyFlags.SoftDependency)]
 public class Plugin : BaseUnityPlugin
 {
     private const string ThermalBundleName = "ThermalTraceOverlay.bundle";
@@ -42,8 +50,28 @@ public class Plugin : BaseUnityPlugin
         _configFile = Config;
         PluginFolder = Path.GetDirectoryName(Info.Location);
 
+        // An exception escaping Awake is not reliably logged, and it silently stops every patch below
+        // from being enabled, so it is caught and written out here.
+        try
+        {
+            Startup();
+        }
+        catch (Exception e)
+        {
+            logger!.LogError($"[WTT-CAG] Startup failed - the mod is not running: {e}");
+        }
+    }
+
+    private void Startup()
+    {
+
+        // Before any config is bound: the Tarsier key and settings only exist when Borkel's NVGs is here.
+        BorkelNvg.Check();
+
         new KeyboardConfigSection().Init(Config);
         new ThermalConfigSection().Init(Config);
+        new NightVisionConfigSection().Init(Config);
+        new WorldConfigSection().Init(Config);
 
         // The thermal patches do nothing without their shaders, so they are only enabled once the
         // bundle has loaded. A missing bundle does not stop the rest of the plugin.
@@ -55,12 +83,22 @@ public class Plugin : BaseUnityPlugin
             EnablePatch(new EmitBloodOnEnvironmentPatch());
             EnablePatch(new EmitBleedingPatch());
             EnablePatch(new PlayHitEffectPatch());
+            EnablePatch(new PlayStepSoundPatch());
+            EnablePatch(new InventoryScreenClosePatch());
+            EnablePatch(new SprintStepSoundPatch());
+            FootprintDecals.Install();
 
             // The thermal model: every ThermalVision renders this mod's heat image instead of the game's.
             EnablePatch(new ThermalVisionPreCullPatch());
             EnablePatch(new ThermalVisionPostRenderPatch());
             EnablePatch(new ThermalVisionDisablePatch());
         }
+
+        // The sun's seasonal path needs nothing from the bundle.
+        EnablePatch(new RealSunPatch());
+
+        // Clothing icons: vanilla's renderer jams for the session if the clothing screen closes mid-batch.
+        EnablePatch(new ClothingIconRenderPatch());
 
         EnableHelmetAccessories();
     }
@@ -94,6 +132,12 @@ public class Plugin : BaseUnityPlugin
     {
         ThermalDeviceProfiles.RefreshActive();
         ThermalShadowCascades.RestoreIfLeft();
+
+        // Only with Borkel's NVGs installed, and once the bundle loaded.
+        if (BorkelNvg.Available && Bundle) { TubeOptics.Tick(); }
+        if (BorkelNvg.Available) { GoggleGeometry.Tick(); }
+
+        Footprints.Tick();
 
         if (KeyboardConfigSection.ThermalModeKey?.Value.IsDown() == true) { FusionThermalState.CycleMode(); }
         if (KeyboardConfigSection.ThermalZoomKey?.Value.IsDown() == true) { FusionThermalState.CycleZoom(); }

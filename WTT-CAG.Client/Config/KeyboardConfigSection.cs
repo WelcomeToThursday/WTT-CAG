@@ -8,6 +8,7 @@ public class KeyboardConfigSection : IConfigSection
 {
     internal static ConfigEntry<KeyboardShortcut>? ThermalModeKey;
     internal static ConfigEntry<KeyboardShortcut>? ThermalZoomKey;
+    internal static ConfigEntry<KeyboardShortcut>? IrisKey;
 
     // Null unless BuildFlags.DebugBuild.
     internal static ConfigEntry<KeyboardShortcut>? HeatProbeKey;
@@ -22,6 +23,11 @@ public class KeyboardConfigSection : IConfigSection
 
         ThermalModeKey = thermal.Entry("Thermal Mode Key", new KeyboardShortcut(KeyCode.None), "Steps the worn goggle through its thermal modes. On the fused goggles the last step switches the thermal off.");
         ThermalZoomKey = thermal.Entry("Thermal Zoom Key", new KeyboardShortcut(KeyCode.None), "Steps the worn goggle through its digital zoom levels, on goggles that have them.");
+        // Tarsier only runs alongside Borkel's NVGs; without it the key isn't offered.
+        if (Core.Compat.BorkelNvg.Available)
+        {
+            IrisKey = thermal.Entry("Tarsier Iris Key", new KeyboardShortcut(KeyCode.None), "Hold and scroll to turn the Tarsier Eclipse iris on the worn goggle: scroll up opens it, down closes it. Every iris on the goggle turns together. Pick a key you don't also use with the scroll wheel in the game.");
+        }
 
         if (BuildFlags.DebugBuild)
         {

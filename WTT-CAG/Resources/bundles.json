@@ -2892,6 +2892,89 @@
         "shaders",
         "cubemaps"
       ]
+    },
+    {
+      "key": "Headwear/nvgs/mounts/ecoti_mount_nvg-57.bundle",
+      "dependencyKeys": [
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Headwear/nvgs/mounts/ecoti_mount_pvn-10t.bundle",
+      "dependencyKeys": [
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Headwear/nvgs/mounts/ecoti_mount_pvs-14.bundle",
+      "dependencyKeys": [
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Headwear/nvgs/mounts/ecoti_mount_pvs-31.bundle",
+      "dependencyKeys": [
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Headwear/nvgs/nvg_replacement/nvg_57e.bundle",
+      "dependencyKeys": [
+        "assets/commonassets/physics/physicsmaterials.bundle",
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Headwear/nvgs/nvg_replacement/nvg_alfa_pnv-10t.bundle",
+      "dependencyKeys": [
+        "assets/commonassets/physics/physicsmaterials.bundle",
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Headwear/nvgs/nvg_replacement/nvg_armasight_n-15.bundle",
+      "dependencyKeys": [
+        "assets/commonassets/physics/physicsmaterials.bundle",
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Headwear/nvgs/nvg_replacement/nvg_l3_gpnvg-18_anvis.bundle",
+      "dependencyKeys": [
+        "assets/commonassets/physics/physicsmaterials.bundle",
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Headwear/nvgs/pvs_21.bundle",
+      "dependencyKeys": [
+        "assets/commonassets/physics/physicsmaterials.bundle",
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Headwear/nvgs/safran_ecoti_legit.bundle",
+      "dependencyKeys": [
+        "assets/commonassets/physics/physicsmaterials.bundle",
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Headwear/nvgs/tarsier_iris.bundle",
+      "dependencyKeys": [
+        "assets/commonassets/physics/physicsmaterials.bundle",
+        "cubemaps"
+      ]
     }
   ]
 }

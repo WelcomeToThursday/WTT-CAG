@@ -187,3 +187,87 @@ public class BaseGameItemEdits(
         throw new IndexOutOfRangeException($"Index on slot property `{slot.Name}` is out of range");
     }
 }
+
+// The base-game goggles whose bundles CAG replaces with versions that have a slot in front of each
+// tube, and what those slots take. Real-world fitment:
+//   Tarsier Eclipse  friction-fits the objective barrels of the GPNVG-18 and the Armasight N-15.
+//   ECOTI brackets   PVS-31 bracket on the GPNVG-18 (Safran's L3 BNVD bracket is sold for the
+//                    PVS-31 and the GPNVG), PVS-14 bracket on the N-15, PNV-57 bracket on the
+//                    PNV-57E and PNV-10T bracket on the PNV-10T (both custom adapter bands).
+// One item per tube slot, so a tube has either a Tarsier or an ECOTI, never both.
+//
+// Slot names are the slot transforms in the replacement bundles (mod_mount_000... per tube; the
+// PNV-10T's single tube is mod_mount).
+//
+// Runs last (PostLoad), after the mods' own items are made, so goggles cloned from these
+// (F-PANO from the GPNVG, DTNVS from the PNV-10T, PVS-21 from the N-15) don't inherit the tube
+// slots or the replaced bundles.
+[Injectable(typePriority: OnLoadOrder.PostLoad + 1)]
+public class BaseGameGoggleEdits(
+    ISptLogger<BaseGameGoggleEdits> logger,
+    TemplateTable templateTable,
+    SlotHelper slotHelper
+) : IOnLoad
+{
+    private const string SlotProto = "55d30c4c4bdc2db4468b457e";
+
+    private const string Tarsier = "6b269baaac05933d51e751e6";
+    private const string EcotiMountPnv57 = "6b26eb705ee9038bad6c7a2d";
+    private const string EcotiMountPnv10T = "6b26b52d3a90c4885eca76c7";
+    private const string EcotiMountPvs14 = "6b264641136ebfb7b25064df";
+    private const string EcotiMountPvs31 = "6b26bd9df390ce1798de7c92";
+
+    private sealed record Goggle(string Name, string Id, string Bundle, string[] Slots, string[] Fits);
+
+    private static readonly Goggle[] Goggles =
+    [
+        new("GPNVG-18", "5c0558060db834001b735271", "Headwear/nvgs/nvg_replacement/nvg_l3_gpnvg-18_anvis.bundle",
+            ["mod_mount_000", "mod_mount_001", "mod_mount_002", "mod_mount_003"], [Tarsier, EcotiMountPvs31]),
+        new("Armasight N-15", "5c066e3a0db834001b7353f0", "Headwear/nvgs/nvg_replacement/nvg_armasight_n-15.bundle",
+            ["mod_mount_000", "mod_mount_001"], [Tarsier, EcotiMountPvs14]),
+        new("PNV-57E", "67506ca81f18589016006aa6", "Headwear/nvgs/nvg_replacement/nvg_57e.bundle",
+            ["mod_mount_000", "mod_mount_001"], [EcotiMountPnv57]),
+        new("PNV-10T", "5c0696830db834001d23f5da", "Headwear/nvgs/nvg_replacement/nvg_alfa_pnv-10t.bundle",
+            ["mod_mount"], [EcotiMountPnv10T])
+    ];
+
+    public Task OnLoadAsync(CancellationToken cancellationToken)
+    {
+        var items = templateTable.Items;
+
+        foreach (var goggle in Goggles)
+        {
+            if (!items.TryGetValue(goggle.Id, out var item))
+            {
+                logger.Warning($"[WTT-CAG] {goggle.Name}: no item '{goggle.Id}' in the database - its bundle and tube slots are not set.");
+                continue;
+            }
+
+            item.Properties!.Prefab!.Path = goggle.Bundle;
+
+            foreach (var slot in goggle.Slots)
+            {
+                slotHelper.EnsureSlot(item, slot, SlotProto);
+
+                foreach (var fit in goggle.Fits)
+                {
+                    slotHelper.AddIdsToNamedSlot(item, slot, fit);
+                }
+            }
+
+            logger.Info($"[WTT-CAG] {goggle.Name}: bundle {goggle.Bundle}, slot(s) {string.Join(", ", goggle.Slots)} taking {string.Join(", ", Array.ConvertAll(goggle.Fits, Describe))}.");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static string Describe(string id) => id switch
+    {
+        Tarsier => "Tarsier",
+        EcotiMountPnv57 => "ECOTI PNV-57 bracket",
+        EcotiMountPnv10T => "ECOTI PNV-10T bracket",
+        EcotiMountPvs14 => "ECOTI PVS-14 bracket",
+        EcotiMountPvs31 => "ECOTI PVS-31 bracket",
+        _ => id
+    };
+}

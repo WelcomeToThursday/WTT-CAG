@@ -1,0 +1,10 @@
+fileFormatVersion: 2
+guid: b35d8e595cdb91544b69a512340c36c4
+ShaderImporter:
+  externalObjects: {}
+  defaultTextures:
+  - _OverlayTex: {instanceID: 0}
+  nonModifiableTextures: []
+  userData: 
+  assetBundleName: thermaltraceoverlay
+  assetBundleVariant: bundle

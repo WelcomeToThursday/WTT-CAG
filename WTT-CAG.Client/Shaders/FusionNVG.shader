@@ -27,7 +27,11 @@
 // Alpha is NOT used: the game's sensor effects and image effects that run after
 // the sensor's pass 0 do not keep it. Brightness is applied here, not in the sensor.
 //
-// The C# side draws this with the pass named FUSION_GOGGLE_OVERLAY only.
+// Two passes run the same program:
+//   FUSION_GOGGLE_OVERLAY - alpha-blended over the finished frame (the path described above).
+//   FUSION_GOGGLE_DISPLAY - written straight (colour + coverage, no blending) into a render
+//     texture that CAG hands to Borkel's Realistic NVGs as a rear-projection display, which he
+//     combines after his tube, inside his own effect. Used only when his external API is there.
 //
 // Nothing is sampled from the screen, so aspect cannot come from
 // _MainTex_TexelSize — it is passed in as _ZoneAspect from C#.
@@ -106,6 +110,337 @@ Shader "Thermals/FusionNVG"
     {
         Tags { "RenderType"="Overlay" }
 
+        CGINCLUDE
+        #include "UnityCG.cginc"
+
+        struct appdata { float4 vertex:POSITION; float2 uv:TEXCOORD0; };
+        struct v2f     { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; };
+
+        sampler2D _ThermalZoneRT;
+        float     _ThermalZoneEnabled;
+        float     _ZoneCount;
+        float4    _Zones[4];          // xy centre, z radius, w softness
+        float     _ZoneShape;         // 0 = circles, 1 = rectangle
+        float4    _ZoneRect;          // xy bottom-left, zw top-right
+        float     _ZoneRectSoftness;  // edge softness, in screen heights
+
+        // Tube mask — BSG's own, so dual and quad layouts align exactly.
+        sampler2D _TubeMask;
+        float     _TubeClip;          // 0 = off
+        float     _TubeInvMaskSize;   // 1 / TextureMask.Size
+        float     _TubeInvAspect;     // maskHeight / maskWidth
+        float     _TubeCameraAspect;
+        float     _TubeMaskSoftness;
+        float     _TubeMaskChannel;   // 0 = alpha, 1 = red
+        float     _TubeMaskInvert;
+        float     _TubeMaskSoft;
+        float     _ThermalZoneUvScale;
+        float     _ThermalZoneOpacity;
+        float     _ThermalZoneZoom;
+        float     _ZoneAspect;
+
+        float4    _ScreenUvScale;
+        float4    _ScreenUvOffset;
+
+        float     _HeatKeyOnly;
+        float     _HeatKeyThreshold;
+        float     _HeatKeySoftness;
+        float     _HeatKeyBackground;
+
+        sampler2D _OverlayTex;
+        float     _OverlayOpacity;
+        float4    _OverlayTint;
+
+
+        float     _ZoneDebugFill;
+
+        float     _ThermalCoverageMode;
+        float     _RightCueEnabled;
+        float4    _RightCueRect;
+        float     _RightCueSoftness;
+        float     _RightCueOpacity;
+        float     _RightCueUvScale;
+
+        float4    _SensorHotColor;
+        float4    _SensorColdColor;
+        float     _SensorIntensity;
+        float4    _SensorHeatAxis;
+        float     _SensorHeatProjection;
+
+        // Standard blit vertex path. No manual y-flip: Blit's own quad
+        // already carries the right UV orientation for the platform.
+        v2f vert(appdata v)
+        {
+            v2f o;
+            o.pos = UnityObjectToClipPos(v.vertex);
+            o.uv  = v.uv;
+            return o;
+        }
+
+        // Source-over compositing with straight (non-premultiplied) alpha.
+        // Layers go bottom to top; the accumulated pair is what the
+        // fixed-function blend then puts over the night vision image.
+        void Over(inout float3 col, inout float a, float3 layerCol, float layerA)
+        {
+            float outA = layerA + a * (1.0 - layerA);
+            if (outA > 0.0001)
+                col = (layerCol * layerA + col * a * (1.0 - layerA)) / outA;
+            a = outA;
+        }
+
+        // The device faceplate or HUD. Applied over whatever the thermal left in
+        // the accumulator, including nothing.
+        void ApplyDeviceLayers(inout float3 col, inout float a, float2 screenUv)
+        {
+            [branch]
+            if (_OverlayOpacity > 0.001)
+            {
+                float4 ov = tex2Dlod(_OverlayTex, float4(screenUv, 0, 0));
+                Over(col, a, ov.rgb * _OverlayTint.rgb, ov.a * _OverlayOpacity);
+            }
+        }
+
+        // Coverage of the thermal circles at this pixel. Zones are combined
+        // with max rather than summed, so where two tubes overlap the
+        // thermal does not double up into a bright seam.
+        float ZoneCoverage(float2 screenUv)
+        {
+            float cov = 0.0;
+            int count = (int)min(_ZoneCount, 4.0);
+
+            [unroll(4)]
+            for (int z = 0; z < 4; z++)
+            {
+                if (z >= count) break;
+
+                float4 zd = _Zones[z];
+
+                // Radius 0 marks a disabled zone — C# zeroes it rather than
+                // packing a separate flag.
+                if (zd.z <= 0.0001) continue;
+
+                float2 d = screenUv - zd.xy;
+                d.x *= _ZoneAspect;
+                cov = max(cov, 1.0 - smoothstep(zd.z - zd.w, zd.z + zd.w, length(d)));
+            }
+            return cov;
+        }
+
+        // Coverage of the single rectangular zone. A box signed distance:
+        // negative inside, positive outside, measured in screen heights so
+        // the edge is equally soft on all four sides at any aspect.
+        float RectCoverageOf(float2 screenUv, float4 rect, float softness)
+        {
+            float2 d = max(rect.xy - screenUv, screenUv - rect.zw);
+            d.x *= _ZoneAspect;
+
+            float outside = max(d.x, d.y);
+            float soft = max(softness, 0.00001);
+
+            return 1.0 - smoothstep(-soft, soft, outside);
+        }
+
+        float RectCoverage(float2 screenUv)
+        {
+            return RectCoverageOf(screenUv, _ZoneRect, _ZoneRectSoftness);
+        }
+
+        // Feathered validity of a sensor UV: 1 well inside the render, 0 past its edge.
+        float SensorUvFade(float2 zoneUv)
+        {
+            float2 d = min(zoneUv, 1.0 - zoneUv);
+            return saturate(min(d.x, d.y) / 0.02);
+        }
+
+        // Pre-palette heat. FusionSensor mode 1 writes lerp(cold, hot, heat): project the
+        // colour back onto that line. A legacy sensor (or a flat palette) falls back to max(rgb).
+        // The palette maths lives in C# (_SensorHeatAxis, _SensorHeatProjection): the
+        // in-shader version crashed Unity 2022.3's D3D11 shader compiler.
+        float SensorHeat(float3 rgb)
+        {
+            float legacy    = max(rgb.r, max(rgb.g, rgb.b));
+            float projected = saturate(dot(rgb - _SensorColdColor.rgb, _SensorHeatAxis.xyz));
+
+            return lerp(legacy, projected, _SensorHeatProjection);
+        }
+
+        float HeatKey(float3 rgb)
+        {
+            return smoothstep(_HeatKeyThreshold - _HeatKeySoftness,
+                              _HeatKeyThreshold + _HeatKeySoftness, SensorHeat(rgb));
+        }
+
+        // Contour sample (mode 2): the sensor writes hotColour x strength x coverage on black,
+        // so strength x coverage = the colour's size relative to the hot colour. Returns the
+        // straight line colour (Brightness applied) and that combined coverage.
+        void ContourSample(float3 rgb, out float3 lineCol, out float cov)
+        {
+            float hotMax = max(_SensorHotColor.r, max(_SensorHotColor.g, _SensorHotColor.b));
+            cov     = saturate(max(rgb.r, max(rgb.g, rgb.b)) / max(hotMax, 0.001));
+            lineCol = rgb / max(cov, 0.001) * _SensorIntensity;
+        }
+
+        // Samples the goggle's tube mask. Reconstructs TextureMask's own UV
+        // math: _InvMaskSize = 1/Size, _InvAspect = maskH/maskW, and the
+        // camera aspect squares it up against the screen.
+        float TubeMaskValue(float2 screenUv)
+        {
+            if (_TubeClip < 0.5) return 1.0;
+
+            float2 muv = screenUv - 0.5;
+            muv.x *= _TubeCameraAspect * _TubeInvAspect;
+            muv   *= _TubeInvMaskSize;
+            muv   += 0.5;
+
+            // Past the texture's edge there is no tube either way — the
+            // invert below must not turn that into "everywhere is tube".
+            if (muv.x < 0.0 || muv.x > 1.0 || muv.y < 0.0 || muv.y > 1.0)
+                return 0.0;
+
+            float4 m = tex2Dlod(_TubeMask, float4(muv, 0, 0));
+            float  v = (_TubeMaskChannel > 0.5) ? m.r : m.a;
+
+            // BSG's masks mark the SURROUND, not the tube, because they are
+            // used to darken outside the optic. Taken raw, the clip keeps
+            // exactly the wrong region.
+            if (_TubeMaskInvert > 0.5) v = 1.0 - v;
+
+            if (_TubeMaskSoft > 0.5) return saturate(v);
+
+            return (_TubeMaskSoftness > 0.001)
+                ? smoothstep(0.5 - _TubeMaskSoftness, 0.5 + _TubeMaskSoftness, v)
+                : step(0.5, v);
+        }
+
+        float4 frag(v2f i) : SV_Target
+        {
+            // Work in SCREEN space. Identity in composite mode 2; the
+            // pre-upscale modes need the remap.
+            float2 screenUv = i.uv * _ScreenUvScale.xy + _ScreenUvOffset.xy;
+
+            // Accumulator. Starts fully transparent, so anywhere no layer
+            // draws, the night vision underneath shows through untouched.
+            float3 col = float3(0, 0, 0);
+            float  a   = 0.0;
+
+            [branch]
+            if (_ThermalZoneEnabled > 0.001)
+            {
+                float tube = TubeMaskValue(screenUv);
+
+                float zone = (_ZoneShape > 0.5)
+                           ? RectCoverage(screenUv)
+                           : ZoneCoverage(screenUv);
+
+                // Clip to the tubes. Thermal bleeding into the black around
+                // the tubes reads as a bug, so the mask gates everything.
+                zone *= tube;
+
+                // ── Right-eye cue, drawn first; the left zone has precedence ──
+                // Same sensor render, sampled at registered 1x so it stays on the
+                // world whatever the left zoom. No background in any mode: only
+                // contour coverage (mode 2) or keyed hot pixels (mode 1), in the
+                // selected palette's own polarity.
+                [branch]
+                if (_RightCueEnabled > 0.5 && _ThermalCoverageMode > 0.5)
+                {
+                    float cue = RectCoverageOf(screenUv, _RightCueRect, _RightCueSoftness)
+                              * tube * (1.0 - saturate(zone));
+
+                    [branch]
+                    if (cue > 0.001)
+                    {
+                        float2 cueUv = 0.5 + (screenUv - 0.5) * _RightCueUvScale;
+                        cue *= SensorUvFade(cueUv);
+
+                        if (_ZoneDebugFill > 0.5)
+                        {
+                            Over(col, a, float3(0, 1, 1), cue);
+                        }
+                        else if (cue > 0.001)
+                        {
+                            float4 s = tex2Dlod(_ThermalZoneRT, float4(cueUv, 0, 0));
+                            float3 cueCol;
+                            float  cueA;
+
+                            if (_ThermalCoverageMode > 1.5)
+                            {
+                                ContourSample(s.rgb, cueCol, cueA);
+                            }
+                            else
+                            {
+                                cueCol = s.rgb * _SensorIntensity;
+                                cueA   = HeatKey(s.rgb);
+                            }
+
+                            Over(col, a, cueCol, cue * cueA * _RightCueOpacity);
+                        }
+                    }
+                }
+
+                // ── Main (left) zone ──
+                [branch]
+                if (zone > 0.001)
+                {
+                    if (_ZoneDebugFill > 0.5)
+                    {
+                        Over(col, a, float3(1, 0, 1), zone);
+                    }
+                    else
+                    {
+                        // Scale UVs about the SCREEN CENTRE, not a zone
+                        // centre. The thermal camera looks straight ahead, so
+                        // the middle of its render is the forward axis.
+                        float scale = _ThermalZoneUvScale
+                                    / max(_ThermalZoneZoom, 0.01);
+                        float2 zoneUv = 0.5 + (screenUv - 0.5) * scale;
+
+                        float inBounds = step(0.0, zoneUv.x) * step(zoneUv.x, 1.0)
+                                       * step(0.0, zoneUv.y) * step(zoneUv.y, 1.0);
+
+                        float4 s = tex2Dlod(_ThermalZoneRT, float4(zoneUv, 0, 0));
+                        float3 thermal = s.rgb;
+                        float alpha = zone * inBounds * _ThermalZoneOpacity;
+
+                        if (_ThermalCoverageMode > 1.5)
+                        {
+                            // Contour: lines over an optional cold backing. Straight colour of
+                            // "line over black backing" = line x coverage / combined alpha.
+                            float3 lineCol;
+                            float  cov;
+                            ContourSample(s.rgb, lineCol, cov);
+
+                            float layerA = (_HeatKeyOnly > 0.5)
+                                         ? lerp(_HeatKeyBackground, 1.0, cov)
+                                         : 1.0;
+                            thermal = lineCol * cov / max(layerA, 0.001);
+                            alpha  *= layerA;
+                        }
+                        else
+                        {
+                            // Brightness above 1 only clips a full palette to white, so White/Black Hot
+                            // can be dimmed with it but not pushed over.
+                            if (_ThermalCoverageMode > 0.5) thermal *= min(_SensorIntensity, 1.0);
+
+                            // HEAT KEYING on the pre-palette heat, so cold areas go
+                            // transparent and the night vision shows through.
+                            if (_HeatKeyOnly > 0.5)
+                            {
+                                alpha *= lerp(_HeatKeyBackground, 1.0, HeatKey(s.rgb));
+                            }
+                        }
+
+                        Over(col, a, thermal, alpha);
+                    }
+                }
+            }
+
+            ApplyDeviceLayers(col, a, screenUv);
+
+            return float4(col, a);
+        }
+        ENDCG
+
         Pass
         {
             Name "FUSION_GOGGLE_OVERLAY"
@@ -122,334 +457,26 @@ Shader "Thermals/FusionNVG"
             // branching limits this pass outgrew; when it fails, Unity silently substitutes its error
             // shader. 3.5 is full shader model 4, which every machine running EFT has.
             #pragma target 3.5
-            #include "UnityCG.cginc"
+            ENDCG
+        }
 
-            struct appdata { float4 vertex:POSITION; float2 uv:TEXCOORD0; };
-            struct v2f     { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; };
+        Pass
+        {
+            Name "FUSION_GOGGLE_DISPLAY"
+            // Straight colour + coverage into a cleared texture: Borkel adds colour x coverage.
+            Cull Off
+            ZWrite Off
+            ZTest Always
+            Fog { Mode Off }
+            Blend One Zero
 
-            sampler2D _ThermalZoneRT;
-            float     _ThermalZoneEnabled;
-            float     _ZoneCount;
-            float4    _Zones[4];          // xy centre, z radius, w softness
-            float     _ZoneShape;         // 0 = circles, 1 = rectangle
-            float4    _ZoneRect;          // xy bottom-left, zw top-right
-            float     _ZoneRectSoftness;  // edge softness, in screen heights
-
-            // Tube mask — BSG's own, so dual and quad layouts align exactly.
-            sampler2D _TubeMask;
-            float     _TubeClip;          // 0 = off
-            float     _TubeInvMaskSize;   // 1 / TextureMask.Size
-            float     _TubeInvAspect;     // maskHeight / maskWidth
-            float     _TubeCameraAspect;
-            float     _TubeMaskSoftness;
-            float     _TubeMaskChannel;   // 0 = alpha, 1 = red
-            float     _TubeMaskInvert;
-            float     _TubeMaskSoft;
-            float     _ThermalZoneUvScale;
-            float     _ThermalZoneOpacity;
-            float     _ThermalZoneZoom;
-            float     _ZoneAspect;
-
-            float4    _ScreenUvScale;
-            float4    _ScreenUvOffset;
-
-            float     _HeatKeyOnly;
-            float     _HeatKeyThreshold;
-            float     _HeatKeySoftness;
-            float     _HeatKeyBackground;
-
-            sampler2D _OverlayTex;
-            float     _OverlayOpacity;
-            float4    _OverlayTint;
-
-
-            float     _ZoneDebugFill;
-
-            float     _ThermalCoverageMode;
-            float     _RightCueEnabled;
-            float4    _RightCueRect;
-            float     _RightCueSoftness;
-            float     _RightCueOpacity;
-            float     _RightCueUvScale;
-
-            float4    _SensorHotColor;
-            float4    _SensorColdColor;
-            float     _SensorIntensity;
-            float4    _SensorHeatAxis;
-            float     _SensorHeatProjection;
-
-            // Standard blit vertex path. No manual y-flip: Blit's own quad
-            // already carries the right UV orientation for the platform.
-            v2f vert(appdata v)
-            {
-                v2f o;
-                o.pos = UnityObjectToClipPos(v.vertex);
-                o.uv  = v.uv;
-                return o;
-            }
-
-            // Source-over compositing with straight (non-premultiplied) alpha.
-            // Layers go bottom to top; the accumulated pair is what the
-            // fixed-function blend then puts over the night vision image.
-            void Over(inout float3 col, inout float a, float3 layerCol, float layerA)
-            {
-                float outA = layerA + a * (1.0 - layerA);
-                if (outA > 0.0001)
-                    col = (layerCol * layerA + col * a * (1.0 - layerA)) / outA;
-                a = outA;
-            }
-
-            // The device faceplate or HUD. Applied over whatever the thermal left in
-            // the accumulator, including nothing.
-            void ApplyDeviceLayers(inout float3 col, inout float a, float2 screenUv)
-            {
-                [branch]
-                if (_OverlayOpacity > 0.001)
-                {
-                    float4 ov = tex2Dlod(_OverlayTex, float4(screenUv, 0, 0));
-                    Over(col, a, ov.rgb * _OverlayTint.rgb, ov.a * _OverlayOpacity);
-                }
-            }
-
-            // Coverage of the thermal circles at this pixel. Zones are combined
-            // with max rather than summed, so where two tubes overlap the
-            // thermal does not double up into a bright seam.
-            float ZoneCoverage(float2 screenUv)
-            {
-                float cov = 0.0;
-                int count = (int)min(_ZoneCount, 4.0);
-
-                [unroll(4)]
-                for (int z = 0; z < 4; z++)
-                {
-                    if (z >= count) break;
-
-                    float4 zd = _Zones[z];
-
-                    // Radius 0 marks a disabled zone — C# zeroes it rather than
-                    // packing a separate flag.
-                    if (zd.z <= 0.0001) continue;
-
-                    float2 d = screenUv - zd.xy;
-                    d.x *= _ZoneAspect;
-                    cov = max(cov, 1.0 - smoothstep(zd.z - zd.w, zd.z + zd.w, length(d)));
-                }
-                return cov;
-            }
-
-            // Coverage of the single rectangular zone. A box signed distance:
-            // negative inside, positive outside, measured in screen heights so
-            // the edge is equally soft on all four sides at any aspect.
-            float RectCoverageOf(float2 screenUv, float4 rect, float softness)
-            {
-                float2 d = max(rect.xy - screenUv, screenUv - rect.zw);
-                d.x *= _ZoneAspect;
-
-                float outside = max(d.x, d.y);
-                float soft = max(softness, 0.00001);
-
-                return 1.0 - smoothstep(-soft, soft, outside);
-            }
-
-            float RectCoverage(float2 screenUv)
-            {
-                return RectCoverageOf(screenUv, _ZoneRect, _ZoneRectSoftness);
-            }
-
-            // Feathered validity of a sensor UV: 1 well inside the render, 0 past its edge.
-            float SensorUvFade(float2 zoneUv)
-            {
-                float2 d = min(zoneUv, 1.0 - zoneUv);
-                return saturate(min(d.x, d.y) / 0.02);
-            }
-
-            // Pre-palette heat. FusionSensor mode 1 writes lerp(cold, hot, heat): project the
-            // colour back onto that line. A legacy sensor (or a flat palette) falls back to max(rgb).
-            // The palette maths lives in C# (_SensorHeatAxis, _SensorHeatProjection): the
-            // in-shader version crashed Unity 2022.3's D3D11 shader compiler.
-            float SensorHeat(float3 rgb)
-            {
-                float legacy    = max(rgb.r, max(rgb.g, rgb.b));
-                float projected = saturate(dot(rgb - _SensorColdColor.rgb, _SensorHeatAxis.xyz));
-
-                return lerp(legacy, projected, _SensorHeatProjection);
-            }
-
-            float HeatKey(float3 rgb)
-            {
-                return smoothstep(_HeatKeyThreshold - _HeatKeySoftness,
-                                  _HeatKeyThreshold + _HeatKeySoftness, SensorHeat(rgb));
-            }
-
-            // Contour sample (mode 2): the sensor writes hotColour x strength x coverage on black,
-            // so strength x coverage = the colour's size relative to the hot colour. Returns the
-            // straight line colour (Brightness applied) and that combined coverage.
-            void ContourSample(float3 rgb, out float3 lineCol, out float cov)
-            {
-                float hotMax = max(_SensorHotColor.r, max(_SensorHotColor.g, _SensorHotColor.b));
-                cov     = saturate(max(rgb.r, max(rgb.g, rgb.b)) / max(hotMax, 0.001));
-                lineCol = rgb / max(cov, 0.001) * _SensorIntensity;
-            }
-
-            // Samples the goggle's tube mask. Reconstructs TextureMask's own UV
-            // math: _InvMaskSize = 1/Size, _InvAspect = maskH/maskW, and the
-            // camera aspect squares it up against the screen.
-            float TubeMaskValue(float2 screenUv)
-            {
-                if (_TubeClip < 0.5) return 1.0;
-
-                float2 muv = screenUv - 0.5;
-                muv.x *= _TubeCameraAspect * _TubeInvAspect;
-                muv   *= _TubeInvMaskSize;
-                muv   += 0.5;
-
-                // Past the texture's edge there is no tube either way — the
-                // invert below must not turn that into "everywhere is tube".
-                if (muv.x < 0.0 || muv.x > 1.0 || muv.y < 0.0 || muv.y > 1.0)
-                    return 0.0;
-
-                float4 m = tex2Dlod(_TubeMask, float4(muv, 0, 0));
-                float  v = (_TubeMaskChannel > 0.5) ? m.r : m.a;
-
-                // BSG's masks mark the SURROUND, not the tube, because they are
-                // used to darken outside the optic. Taken raw, the clip keeps
-                // exactly the wrong region.
-                if (_TubeMaskInvert > 0.5) v = 1.0 - v;
-
-                if (_TubeMaskSoft > 0.5) return saturate(v);
-
-                return (_TubeMaskSoftness > 0.001)
-                    ? smoothstep(0.5 - _TubeMaskSoftness, 0.5 + _TubeMaskSoftness, v)
-                    : step(0.5, v);
-            }
-
-            float4 frag(v2f i) : SV_Target
-            {
-                // Work in SCREEN space. Identity in composite mode 2; the
-                // pre-upscale modes need the remap.
-                float2 screenUv = i.uv * _ScreenUvScale.xy + _ScreenUvOffset.xy;
-
-                // Accumulator. Starts fully transparent, so anywhere no layer
-                // draws, the night vision underneath shows through untouched.
-                float3 col = float3(0, 0, 0);
-                float  a   = 0.0;
-
-                [branch]
-                if (_ThermalZoneEnabled > 0.001)
-                {
-                    float tube = TubeMaskValue(screenUv);
-
-                    float zone = (_ZoneShape > 0.5)
-                               ? RectCoverage(screenUv)
-                               : ZoneCoverage(screenUv);
-
-                    // Clip to the tubes. Thermal bleeding into the black around
-                    // the tubes reads as a bug, so the mask gates everything.
-                    zone *= tube;
-
-                    // ── Right-eye cue, drawn first; the left zone has precedence ──
-                    // Same sensor render, sampled at registered 1x so it stays on the
-                    // world whatever the left zoom. No background in any mode: only
-                    // contour coverage (mode 2) or keyed hot pixels (mode 1), in the
-                    // selected palette's own polarity.
-                    [branch]
-                    if (_RightCueEnabled > 0.5 && _ThermalCoverageMode > 0.5)
-                    {
-                        float cue = RectCoverageOf(screenUv, _RightCueRect, _RightCueSoftness)
-                                  * tube * (1.0 - saturate(zone));
-
-                        [branch]
-                        if (cue > 0.001)
-                        {
-                            float2 cueUv = 0.5 + (screenUv - 0.5) * _RightCueUvScale;
-                            cue *= SensorUvFade(cueUv);
-
-                            if (_ZoneDebugFill > 0.5)
-                            {
-                                Over(col, a, float3(0, 1, 1), cue);
-                            }
-                            else if (cue > 0.001)
-                            {
-                                float4 s = tex2Dlod(_ThermalZoneRT, float4(cueUv, 0, 0));
-                                float3 cueCol;
-                                float  cueA;
-
-                                if (_ThermalCoverageMode > 1.5)
-                                {
-                                    ContourSample(s.rgb, cueCol, cueA);
-                                }
-                                else
-                                {
-                                    cueCol = s.rgb * _SensorIntensity;
-                                    cueA   = HeatKey(s.rgb);
-                                }
-
-                                Over(col, a, cueCol, cue * cueA * _RightCueOpacity);
-                            }
-                        }
-                    }
-
-                    // ── Main (left) zone ──
-                    [branch]
-                    if (zone > 0.001)
-                    {
-                        if (_ZoneDebugFill > 0.5)
-                        {
-                            Over(col, a, float3(1, 0, 1), zone);
-                        }
-                        else
-                        {
-                            // Scale UVs about the SCREEN CENTRE, not a zone
-                            // centre. The thermal camera looks straight ahead, so
-                            // the middle of its render is the forward axis.
-                            float scale = _ThermalZoneUvScale
-                                        / max(_ThermalZoneZoom, 0.01);
-                            float2 zoneUv = 0.5 + (screenUv - 0.5) * scale;
-
-                            float inBounds = step(0.0, zoneUv.x) * step(zoneUv.x, 1.0)
-                                           * step(0.0, zoneUv.y) * step(zoneUv.y, 1.0);
-
-                            float4 s = tex2Dlod(_ThermalZoneRT, float4(zoneUv, 0, 0));
-                            float3 thermal = s.rgb;
-                            float alpha = zone * inBounds * _ThermalZoneOpacity;
-
-                            if (_ThermalCoverageMode > 1.5)
-                            {
-                                // Contour: lines over an optional cold backing. Straight colour of
-                                // "line over black backing" = line x coverage / combined alpha.
-                                float3 lineCol;
-                                float  cov;
-                                ContourSample(s.rgb, lineCol, cov);
-
-                                float layerA = (_HeatKeyOnly > 0.5)
-                                             ? lerp(_HeatKeyBackground, 1.0, cov)
-                                             : 1.0;
-                                thermal = lineCol * cov / max(layerA, 0.001);
-                                alpha  *= layerA;
-                            }
-                            else
-                            {
-                                // Brightness above 1 only clips a full palette to white, so White/Black Hot
-                                // can be dimmed with it but not pushed over.
-                                if (_ThermalCoverageMode > 0.5) thermal *= min(_SensorIntensity, 1.0);
-
-                                // HEAT KEYING on the pre-palette heat, so cold areas go
-                                // transparent and the night vision shows through.
-                                if (_HeatKeyOnly > 0.5)
-                                {
-                                    alpha *= lerp(_HeatKeyBackground, 1.0, HeatKey(s.rgb));
-                                }
-                            }
-
-                            Over(col, a, thermal, alpha);
-                        }
-                    }
-                }
-
-                ApplyDeviceLayers(col, a, screenUv);
-
-                return float4(col, a);
-            }
+            CGPROGRAM
+            #pragma vertex   vert
+            #pragma fragment frag
+            // Unity's default target (2.5) compiles for D3D11 feature level 9.3, whose instruction and
+            // branching limits this pass outgrew; when it fails, Unity silently substitutes its error
+            // shader. 3.5 is full shader model 4, which every machine running EFT has.
+            #pragma target 3.5
             ENDCG
         }
     }

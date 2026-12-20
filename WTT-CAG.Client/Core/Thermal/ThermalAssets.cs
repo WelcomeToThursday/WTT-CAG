@@ -12,6 +12,14 @@ public static class ThermalAssets
     private const string SensorShaderName = "FusionSensor";
     private const string HeatLayerShaderName = "HeatLayer";
     private const string SceneShaderName = "ThermalScene";
+    private const string TubeOpticsShaderName = "TubeOptics";
+    private const string FootprintShaderName = "FootprintDecal";
+
+    // Optics in front of the goggle tubes (Tarsier iris). Null if the bundle predates it.
+    public static Material? TubeOpticsMaterial { get; private set; }
+
+    // Visible footprints (FootprintDecals). Null if the bundle predates it: then only thermal shows them.
+    public static Material? FootprintMaterial { get; private set; }
 
     // The thermal model (ThermalWorld / CagThermalCamera). Warm objects (ThermalHeatLayer) need
     // HeatLayer; the scene itself needs ThermalScene. Without both, every device keeps the game's thermal.
@@ -91,20 +99,33 @@ public static class ThermalAssets
     // The fullscreen goggle composite is drawn with this pass only. A Blit without a pass index runs
     // every pass in the shader, which would also run any goggle sensor/AGC passes added to FusionNVG.
     private const string FusionCompositePassName = "FUSION_GOGGLE_OVERLAY";
+    private const string FusionDisplayPassName = "FUSION_GOGGLE_DISPLAY";
 
     // -1 when the composite cannot be drawn safely; callers then skip the blit.
     public static int FusionCompositePass { get; private set; } = -1;
+
+    // The same composite written straight into a texture for Borkel's rear-projection display.
+    // -1 if the bundle predates it; the goggles then stay on the overlay path.
+    public static int FusionDisplayPass { get; private set; } = -1;
 
     public static void Load(AssetBundle bundle)
     {
         TraceMaterial = BuildMaterial(bundle, TraceShaderName, "ThermalTraceOverlayMat_Runtime", TraceProperties);
         FusionMaterial = BuildMaterial(bundle, FusionShaderName, "FusionNVGMat_Runtime", FusionProperties);
         FusionCompositePass = ResolveCompositePass(FusionMaterial);
+        FusionDisplayPass = FusionMaterial ? FusionMaterial!.FindPass(FusionDisplayPassName) : -1;
+
+        if (FusionMaterial && FusionDisplayPass < 0 && Compat.BorkelNvg.Api)
+        {
+            Plugin.logger!.LogWarning($"[WTT-CAG] FusionNVG in the bundle has no '{FusionDisplayPassName}' pass - the fused goggles stay drawn on top instead of inside Borkel's night vision. Rebuild the bundle.");
+        }
         SensorMaterial = BuildSensorMaterial(bundle);
         SensorAgcPass = SensorMaterial ? 3 : -1;
         CoverageSupported = SensorMaterial && FusionMaterial && HasAll(FusionMaterial!, FusionCoverageProperties);
         HeatLayerMaterial = BuildHeatLayerMaterial(bundle);
         SceneMaterial = BuildSceneMaterial(bundle);
+        TubeOpticsMaterial = BuildTubeOpticsMaterial(bundle);
+        FootprintMaterial = BuildFootprintMaterial(bundle);
 
         CagLog.Info(SceneReady
             ? "[WTT-CAG] Thermal model ready: every thermal device uses this mod's heat model (F12 > Thermal > Thermal Simulation)."
@@ -144,6 +165,61 @@ public static class ThermalAssets
         }
 
         CagLog.Info($"[WTT-CAG] Loaded shader '{shader.name}' (warm objects).");
+        return material;
+    }
+
+    private static Material? BuildFootprintMaterial(AssetBundle bundle)
+    {
+        var shader = LoadByName<Shader>(bundle, FootprintShaderName);
+
+        if (!shader)
+        {
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{FootprintShaderName}' not in the bundle - footprints only show in thermal. Add Shaders/FootprintDecal.shader to the bundle.");
+            return null;
+        }
+
+        if (!shader!.isSupported)
+        {
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{shader.name}' is not supported on this GPU - footprints only show in thermal.");
+            return null;
+        }
+
+        var material = new Material(shader) { name = "FootprintDecalMat_Runtime", hideFlags = HideFlags.DontSave, enableInstancing = true };
+
+        CagLog.Info($"[WTT-CAG] Loaded shader '{shader.name}' (footprints).");
+        return material;
+    }
+
+    private static Material? BuildTubeOpticsMaterial(AssetBundle bundle)
+    {
+        // Only the Tarsier uses it, and only when Borkel's renderer can't dim the tubes itself: no
+        // external API, or his shader bundle is older than his DLL. Decided per frame in TubeOptics.
+        if (!Compat.BorkelNvg.Available) { return null; }
+
+        var shader = LoadByName<Shader>(bundle, TubeOpticsShaderName);
+
+        if (!shader)
+        {
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{TubeOpticsShaderName}' not in the bundle - the Tarsier iris does nothing. Rebuild the bundle.");
+            return null;
+        }
+
+        if (!shader!.isSupported)
+        {
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{shader.name}' is not supported on this GPU - the Tarsier iris does nothing.");
+            return null;
+        }
+
+        var material = new Material(shader) { name = "TubeOpticsMat_Runtime", hideFlags = HideFlags.DontSave };
+
+        if (material.FindPass("IRIS") != 0)
+        {
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{shader.name}' in the bundle is out of date (no IRIS pass) - the Tarsier iris does nothing. Rebuild the bundle.");
+            UnityEngine.Object.Destroy(material);
+            return null;
+        }
+
+        CagLog.Info($"[WTT-CAG] Loaded shader '{shader.name}' (tube optics).");
         return material;
     }
 

@@ -254,49 +254,55 @@ Shader "Thermals/FusionSensor"
                 float hc = QualifyHeat(c.lum);
                 float qc = HotMask(Gain(hc));
 
-                // The cold side never draws.
+                // The cold side never draws. One return at the end: an early return inside a
+                // [branch] makes the D3D compiler warn that the result may be uninitialised.
+                float4 result = float4(0, 0, 0, 0);
+
                 [branch]
-                if (qc <= 0.001) return float4(0, 0, 0, 0);
-
-                float2 t = _MainTex_TexelSize.xy * max(_OutlineWidth * 200.0, 1.0);
-                float2 o[8] = {
-                    float2(-t.x,  t.y), float2(0.0,  t.y), float2(t.x,  t.y),
-                    float2(-t.x,  0.0),                    float2(t.x,  0.0),
-                    float2(-t.x, -t.y), float2(0.0, -t.y), float2(t.x, -t.y) };
-
-                float qMin = qc;
-                float hMin = hc;
-                float hotNeighbours = 0.0;
-                bool  fade = DistanceFadeOn();
-
-                [unroll]
-                for (int k = 0; k < 8; k++)
+                if (qc > 0.001)
                 {
-                    Tap n   = ReadTap(uv + o[k], fade);
-                    float h = QualifyHeat(n.lum);
-                    float q = HotMask(Gain(h));
+                    float2 t = _MainTex_TexelSize.xy * max(_OutlineWidth * 200.0, 1.0);
+                    float2 o[8] = {
+                        float2(-t.x,  t.y), float2(0.0,  t.y), float2(t.x,  t.y),
+                        float2(-t.x,  0.0),                    float2(t.x,  0.0),
+                        float2(-t.x, -t.y), float2(0.0, -t.y), float2(t.x, -t.y) };
 
-                    qMin = min(qMin, q);
-                    hMin = min(hMin, h);
-                    hotNeighbours += step(0.5, q);
+                    float qMin = qc;
+                    float hMin = hc;
+                    float hotNeighbours = 0.0;
+                    bool  fade = DistanceFadeOn();
+
+                    [unroll]
+                    for (int k = 0; k < 8; k++)
+                    {
+                        Tap n   = ReadTap(uv + o[k], fade);
+                        float h = QualifyHeat(n.lum);
+                        float q = HotMask(Gain(h));
+
+                        qMin = min(qMin, q);
+                        hMin = min(hMin, h);
+                        hotNeighbours += step(0.5, q);
+                    }
+
+                    float cov = saturate((qc - qMin) * _OutlineIntensity);
+
+                    // A lone hot texel is unresolved at this range; dim it rather than draw a bright dot.
+                    if (hotNeighbours < 0.5) cov *= 0.6;
+
+                    // Distant strokes fade towards _ContourFadeMin, measured at the hotter (centre) sample.
+                    float far = saturate((c.metres - _ContourFadeStart) / max(_ContourFadeEnd - _ContourFadeStart, 1.0));
+                    cov *= lerp(1.0, _ContourFadeMin, far);
+
+                    // Line strength: the gained heat (with AGC), so a hotter object draws a stronger line
+                    // than one that only just qualifies, times the local heat contrast (no AGC).
+                    float contrast = saturate((hc - hMin) * _ContourContrastGain);
+                    float heatW    = lerp(0.35, 1.0, DisplayGain(DisplayHeat(c.lum)));
+                    float3 lineCol = _HotColor.rgb * heatW * lerp(0.45, 1.0, contrast);
+
+                    result = float4(ApplyNoise(lineCol, uv) * cov, cov);
                 }
 
-                float cov = saturate((qc - qMin) * _OutlineIntensity);
-
-                // A lone hot texel is unresolved at this range; dim it rather than draw a bright dot.
-                if (hotNeighbours < 0.5) cov *= 0.6;
-
-                // Distant strokes fade towards _ContourFadeMin, measured at the hotter (centre) sample.
-                float far = saturate((c.metres - _ContourFadeStart) / max(_ContourFadeEnd - _ContourFadeStart, 1.0));
-                cov *= lerp(1.0, _ContourFadeMin, far);
-
-                // Line strength: the gained heat (with AGC), so a hotter object draws a stronger line
-                // than one that only just qualifies, times the local heat contrast (no AGC).
-                float contrast = saturate((hc - hMin) * _ContourContrastGain);
-                float heatW    = lerp(0.35, 1.0, DisplayGain(DisplayHeat(c.lum)));
-                float3 lineCol = _HotColor.rgb * heatW * lerp(0.45, 1.0, contrast);
-
-                return float4(ApplyNoise(lineCol, uv) * cov, cov);
+                return result;
             }
 
             // Mode 1. Palette over the whole sensor image; alpha carries the pre-palette heat so the

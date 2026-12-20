@@ -18,7 +18,7 @@ namespace WTT_CAG.Client.Content.Thermals.Fusion;
 //                            corpses cool through CorpseCooling; exertion (running) adds to it
 //   clothing (body, legs)    between air and skin, by Clothing Warmth
 //   worn gear                between air and skin, by Gear Warmth
-//   weapon parts             air plus the weapon's overheat (the game's own value rises only ~4.5 C)
+//   weapons                  ThermalWeaponHeat: every part, by what it is, from the game's overheat
 //   anything else warm       the temperature the game gives it
 //
 // Every LOD is listed and only the ones being rendered this frame are drawn, so the drawn mesh is the
@@ -40,6 +40,12 @@ internal static class ThermalHeatLayer
     private const float MinExcessC = 0.3f;
 
     private static readonly int HeatId = Shader.PropertyToID("_WttHeat");
+    private static readonly int ExcessId = Shader.PropertyToID("_WttHeatExcess");
+    private static readonly int DirId = Shader.PropertyToID("_WttHeatDir");
+    private static readonly int SlackId = Shader.PropertyToID("_WttDepthSlack");
+
+    // Bodies: the gap between two LODs of one mesh.
+    private static readonly Vector4 BodySlack = new(0.02f, 0.08f, 0f, 0f);
 
     private enum Kind { Skin, Clothing, Gear, Weapon, Warm }
 
@@ -111,10 +117,30 @@ internal static class ThermalHeatLayer
 
     // ── Per thermal frame ───────────────────────────────────────────────────
 
-    // Appends to the thermal model's buffer; the temperature image is the active target.
-    public static void Draw(CommandBuffer buffer, Camera camera, Material material)
+    // Appends to the thermal model's buffer; the temperature image (heat) is the active target.
+    public static void Draw(CommandBuffer buffer, Camera camera, Material material, RenderTargetIdentifier heat, int width, int height)
     {
-        if (!Enabled.Value) { return; }
+        GeometryUtility.CalculateFrustumPlanes(camera, Planes);
+
+        var rangeSqAll = Range.Value * Range.Value;
+
+        buffer.SetGlobalVector(SlackId, BodySlack);
+        buffer.SetGlobalFloat(ExcessId, 0f);
+        buffer.SetGlobalVector(DirId, Vector4.zero);
+
+        // Glass first: everything warm behind it is hidden, then the glass is drawn over it last.
+        ThermalGlass.DrawOccluders(buffer, camera, Planes, material, heat, width, height, rangeSqAll);
+
+        // Footprints: differences on the ground, under anything standing on them.
+        ThermalFootprints.Draw(buffer, camera, Planes, material, Mathf.Min(rangeSqAll, 150f * 150f));
+
+        if (Enabled.Value) { DrawWarm(buffer, camera, material); }
+
+        ThermalGlass.DrawTemperatures(buffer, material);
+    }
+
+    private static void DrawWarm(CommandBuffer buffer, Camera camera, Material material)
+    {
 
         if (Time.unscaledTime >= _nextScan)
         {
@@ -122,14 +148,16 @@ internal static class ThermalHeatLayer
             Scan();
         }
 
-        GeometryUtility.CalculateFrustumPlanes(camera, Planes);
-
         var origin = camera.transform.position;
         var rangeSq = Range.Value * Range.Value;
         var air = AirC;
         var drawn = 0;
 
         StepExertion();
+
+        buffer.SetGlobalVector(SlackId, BodySlack);
+        buffer.SetGlobalFloat(ExcessId, 0f);
+        buffer.SetGlobalVector(DirId, Vector4.zero);
 
         foreach (var entry in Entries)
         {
@@ -158,6 +186,9 @@ internal static class ThermalHeatLayer
 
             drawn++;
         }
+
+        // Weapons: one heat state each, shared out to every part, the barrel along its bore.
+        ThermalWeaponHeat.Draw(buffer, Planes, material, origin, rangeSq, air, BodySlack);
 
         // Fresh blood, on top: splatter, drips and wounds, each cooling on its own clock.
         ThermalBloodHeat.Draw(buffer, camera, Planes, material, rangeSq);
@@ -235,6 +266,7 @@ internal static class ThermalHeatLayer
     private static void Scan()
     {
         Entries.Clear();
+        ThermalGlass.BeginDynamicScan(ThermalGlass.Source.Gear);
 
         // Exertion carries over between scans for players still here.
         Exertions.RemoveAll(e => !e.Player);
@@ -257,24 +289,24 @@ internal static class ThermalHeatLayer
             if (body) { AddBody(body, body == myBody); }
         }
 
-        // Weapon parts and anything else the game marks warm that isn't a body skin.
+        // Anything else the game marks warm that isn't a body skin or part of a weapon (weapons are
+        // ThermalWeaponHeat's, part by part).
         foreach (var hot in UnityEngine.Object.FindObjectsByType<HotObject>(FindObjectsSortMode.None))
         {
             if (!hot || hot.GetComponentInParent<LoddedSkin>()) { continue; }
+
+            if (IsWeaponPart(hot.transform) || hot.GetComponentInParent<WeaponPrefab>()) { _weapons++; continue; }
 
             var renderer = hot.GetComponent<Renderer>();
 
             if (!IsMesh(renderer)) { continue; }
 
-            var weapon = IsWeaponPart(hot.transform);
-
-            if (weapon) { _weapons++; } else { _warm++; }
-
-            Entries.Add(new Entry(renderer!, weapon ? Kind.Weapon : Kind.Warm, hot));
+            _warm++;
+            Entries.Add(new Entry(renderer!, Kind.Warm, hot));
         }
     }
 
-    public static string ScanSummary => $"{Entries.Count} warm renderers known ({_weapons} weapon parts, {_warm} other warm objects)";
+    public static string ScanSummary => $"{Entries.Count} warm renderers known ({_warm} other warm objects); {ThermalWeaponHeat.Describe()}; {ThermalGlass.Describe()}; {ThermalFootprints.Count} footprint(s)";
 
     // Weapon prefabs are named weapon_<maker>_<model>... in every hierarchy that holds them.
     private static bool IsWeaponPart(Transform transform)
@@ -328,6 +360,7 @@ internal static class ThermalHeatLayer
             {
                 foreach (var renderer in view.Renderers)
                 {
+                    ThermalGlass.Consider(renderer, ThermalGlass.Source.Gear);
                     if (IsMesh(renderer)) { Entries.Add(new Entry(renderer, Kind.Gear, torso, exertion)); }
                 }
             }
@@ -340,6 +373,7 @@ internal static class ThermalHeatLayer
 
                 foreach (var renderer in dress.GetBodyRenderer().Renderers)
                 {
+                    ThermalGlass.Consider(renderer, ThermalGlass.Source.Gear);
                     if (IsMesh(renderer)) { Entries.Add(new Entry(renderer, Kind.Gear, torso, exertion)); }
                 }
             }
