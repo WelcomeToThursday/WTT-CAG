@@ -1756,8 +1756,7 @@
       }
     ]
   },
-  "695d06494fa4e6a2cc621749": {
-    // MICH-2000 (Mesh Spray)
+  "695d06494fa4e6a2cc621749": { // MICH-2000 (Mesh Spray)
     "itemTplToClone": "695cfbcebab602cd85621736",
     "parentId": "5a341c4086f77401f2541505",
     "handbookParentId": "5b47574386f77428ca22b330",
@@ -1843,8 +1842,7 @@
       }
     ]
   },
-  "697e3ac6cd228eab70411c78": {
-    // Ops-Core FAST SF HC (Black)
+  "697e3ac6cd228eab70411c78": { // Ops-Core FAST SF HC (Black)
     "itemTplToClone": "5a154d5cfcdbcb001a3b00da",
     "parentId": "5a341c4086f77401f2541505",
     "handbookParentId": "5b47574386f77428ca22b330",
@@ -6007,7 +6005,7 @@
       }
     ]
   },
-  "6acae5e4e4411fb50db5be4e": { // Ops-Core SENTRY XP mid-cut helmet (
+  "6acae5e4e4411fb50db5be4e": { // Ops-Core SENTRY XP mid-cut helmet (Tan)
     "itemTplToClone": "6acac46d054706956ab5be30", // Sentry XP BLK
     "parentId": "5a341c4086f77401f2541505",
     "handbookParentId": "5b47574386f77428ca22b330",
