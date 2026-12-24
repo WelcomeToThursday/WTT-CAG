@@ -275,7 +275,8 @@
               {
                 "Shift": 0,
                 "Filter": [
-                  "6b264641136ebfb7b25064df"
+                  "6b264641136ebfb7b25064df", // ECOTI bracket - PVS-14
+                  "6b269baaac05933d51e751e6" // Tarsier Eclipse
                 ]
               }
             ]
@@ -422,7 +423,7 @@
       "en": {
         "name": "L3Harris AN/PSQ-42 hybrid night vision goggles",
         "shortName": "AN/PSQ-42",
-        "description": "The AN/PSQ-42 is an advanced binocular night vision system developed by L3Harris for the United States Army. Combines Gen. III white phosphor image intensification with thermal imaging, allowing the operator to detect targets in darkness and adverse visibility conditions. Features integrated display technology and wireless connectivity for enhanced battlefield awareness."
+        "description": "The AN/PSQ-42 is an advanced binocular night vision system developed by L3Harris for the United States Army. Combines Gen. III unfilmed green phosphor image intensification with thermal imaging, allowing the operator to detect targets in darkness and adverse visibility conditions. Features integrated display technology and wireless connectivity for enhanced battlefield awareness."
       }
     },
     "addtoInventorySlots": [],
@@ -492,10 +493,8 @@
       }
     },
     "addtoInventorySlots": [],
-    "addtoModSlots": true,
-    "modSlot": [
-      "mod_nvg"
-    ],
+    "addtoModSlots": false, // on the Wilcox and Norotos mounts (BaseGameItemEdits), not the N-15's adapters
+    "modSlot": [],
     "addtoTraders": false,
     "traders": {
     },

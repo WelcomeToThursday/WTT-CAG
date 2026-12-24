@@ -201,7 +201,7 @@ internal sealed class TubeOptics : MonoBehaviour
     // The fully closed iris still leaves a pinhole, MinOpening of the full diameter.
     private static float MaxStops()
     {
-        var minOpening = Mathf.Clamp(NightVisionConfigSection.IrisMinOpening?.Value ?? 0.04f, 0.005f, 1f);
+        var minOpening = Mathf.Clamp(NightVisionConfigSection.IrisMinOpening?.Value ?? 0.09f, 0.005f, 1f);
         return -2f * Mathf.Log(minOpening, 2f);
     }
 

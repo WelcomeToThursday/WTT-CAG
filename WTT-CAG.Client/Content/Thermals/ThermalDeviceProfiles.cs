@@ -3,6 +3,7 @@ using Comfort.Common;
 using EFT;
 using UnityEngine;
 using WTT_CAG.Client.Config;
+using WTT_CAG.Client.Content.Goggles;
 using WTT_CAG.Client.Content.Thermals.Fusion;
 using WTT_CAG.Client.Core.Thermal;
 using WTT_CAG.Client.Core;
@@ -16,6 +17,8 @@ public static class ThermalDeviceProfiles
     public static IReadOnlyList<ThermalDeviceProfile> All => ProfileCache;
     public static ThermalDeviceProfile? Active;
     private static string? _lastTemplateId;
+    private static bool _lastEcoti;
+    private static ThermalDeviceProfile? _ecoti;
 
     public static void Init()
     {
@@ -76,6 +79,23 @@ public static class ThermalDeviceProfiles
             rightCue: true, rightCueOpacityRatio: 0.10f,
             rightCueRectWidth: 754.9296f, rightCueRectHeight: 509.39f, rightCueRectOffsetX: 352.1127f, rightCueRectInset: 32.39437f, rightCueSoftness: 0.03f);
 
+        // Active while an ECOTI is on a goggle with no thermal of its own. EcotiProjection draws it, so the
+        // zone, tube mask and heat key settings don't apply. A straight curve (heat power 1) keeps the
+        // background dim: everything the ECOTI shows is light added to the tube. No sensor noise for the same
+        // reason (it lifts black to grey, which drew the whole circle); the tube adds its own grain.
+        Register("ECOTI", "6b26570f771cd888fe9e8618",
+            hot: Color.white, cold: Color.black,
+            zoom: 1f, resolution: 640,   // the real sensor: 640 x 480 at 60 Hz
+            clipToTubes: false,
+            heatPower: 1f, heatFloor: 0.05f, outlineIntensity: 2.8f, outlineWidth: 0.008f,
+            fxNoise: false, fxFpsStuck: true, fxMotionBlur: true,
+            modes: [ThermalMode.WhiteHot, ThermalMode.BlackHot, ThermalMode.EdgeDetect],
+            hud: "EcotiHud", hudNeedsThermal: true,
+            offInCycle: true);
+
+        _ecoti = ProfileCache[ProfileCache.Count - 1];
+        _ecoti.ProjectsIntoTube = true;
+
         CagLog.Info($"[WTT-CAG] Registered {ProfileCache.Count} thermal device profile(s).");
     }
 
@@ -86,14 +106,17 @@ public static class ThermalDeviceProfiles
         var overlaysEnabled = !(ThermalConfigSection.DisableThermalOverlays?.Value ?? false);
         var templateId = overlaysEnabled ? player?.NightVisionObserver?.Component?.Item?.StringTemplateId : null;
 
-        if (templateId == _lastTemplateId) { return; }
+        var ecoti = templateId != null && EcotiProjection.Fitted;
+
+        if (templateId == _lastTemplateId && ecoti == _lastEcoti) { return; }
 
         _lastTemplateId = templateId;
+        _lastEcoti = ecoti;
 
         FusionThermalState.Reset();
 
         var previous = Active;
-        Active = templateId == null ? null : ProfileCache.Find(profile => profile.TemplateId == templateId);
+        Active = templateId == null ? null : ProfileCache.Find(profile => profile.TemplateId == templateId) ?? (ecoti ? _ecoti : null);
 
         if (Active != previous)
         {

@@ -170,7 +170,7 @@ internal static class ThermalWeaponHeat
 
             foreach (var (renderer, state) in weapon.Parts)
             {
-                if (!renderer || !renderer.enabled || !renderer.isVisible || !renderer.gameObject.activeInHierarchy) { continue; }
+                if (!ThermalHeatLayer.IsDrawn(renderer)) { continue; }
 
                 var part = state.Part;
                 var excess = part == Part.Barrel ? weapon.BarrelExcess : state.Excess;

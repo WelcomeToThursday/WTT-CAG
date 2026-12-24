@@ -3,7 +3,7 @@ using EFT;
 
 namespace WTT_CAG.Client.Core;
 
-// Tells what reads your gear (your own head gear hidden from thermal, what is on each goggle tube)
+// Tells what reads your gear (what is on each goggle tube)
 // when it may have changed: the inventory screen closed (InventoryScreenClosePatch), or you are a
 // different player (a new raid). Readers keep the Version they last read at and re-read when it moves.
 internal static class InventoryWatch

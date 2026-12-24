@@ -52,6 +52,8 @@ internal static class BorkelNvg
     private static Action<Component, object, int, float>? _setLensRelativeAperture;
     private static Action<Component, object, Texture>? _setDisplayTexture;
     private static Action<Component, object, int, float, float>? _setLensDisplay;
+    private static Action<Component, object, Texture>? _setInjectionTexture;
+    private static Action<Component, object, int, float, float, float>? _setLensInjection;
     private static Action<Component, object>? _clearOwner;
 
     // API 2: the goggle's own geometry (objective offsets, see-through eyepieces). Optional.
@@ -170,6 +172,8 @@ internal static class BorkelNvg
             _setLensRelativeAperture = Bind<Action<Component, object, int, float>>(renderer, "SetLensRelativeAperture", typeof(object), typeof(int), typeof(float));
             _setDisplayTexture = Bind<Action<Component, object, Texture>>(renderer, "SetDisplayTexture", typeof(object), typeof(Texture));
             _setLensDisplay = Bind<Action<Component, object, int, float, float>>(renderer, "SetLensDisplay", typeof(object), typeof(int), typeof(float), typeof(float));
+            _setInjectionTexture = Bind<Action<Component, object, Texture>>(renderer, "SetInjectionTexture", typeof(object), typeof(Texture));
+            _setLensInjection = Bind<Action<Component, object, int, float, float, float>>(renderer, "SetLensInjection", typeof(object), typeof(int), typeof(float), typeof(float), typeof(float));
             _clearOwner = Bind<Action<Component, object>>(renderer, "ClearOwner", typeof(object));
             BindGeometryApi(renderer, version);
             return true;
@@ -382,6 +386,17 @@ internal static class BorkelNvg
     public static void SetLensSeeThrough(Component renderer, object owner, int lens, float directTransmission, float brightCutoff)
     {
         _setLensSeeThrough?.Invoke(renderer, owner, lens, directTransmission, brightCutoff);
+    }
+
+    // Light added to one tube's input, amplified by the tube like the scene: a clip-on in front of it.
+    public static void SetInjectionTexture(Component renderer, object owner, Texture image)
+    {
+        _setInjectionTexture?.Invoke(renderer, owner, image);
+    }
+
+    public static void SetLensInjection(Component renderer, object owner, int lens, float radiusFraction, float edgeSoftness, float strength)
+    {
+        _setLensInjection?.Invoke(renderer, owner, lens, radiusFraction, edgeSoftness, strength);
     }
 
     public static void ClearOwner(Component? renderer, object owner)

@@ -15,7 +15,7 @@ public class ThermalDeviceConfigSection(ThermalDeviceProfile profile) : IConfigS
         // ── Camera ──
         s.Bind(profile.Fov, "Camera: FOV", "Field of view of the thermal sensor. Narrower than the night vision means the image is magnified, as on the real device.", new AcceptableValueRange<float>(5f, 90f));
         s.Bind(profile.Zoom, "Camera: Zoom", "1 keeps the thermal registered 1:1 with the world. Above 1 magnifies.", new AcceptableValueRange<float>(0.25f, 4f));
-        s.Bind(profile.Resolution, "Camera: Resolution", "Horizontal resolution of the thermal render. 320 approximates a real sensor.", new AcceptableValueRange<int>(128, 1024));
+        s.Bind(profile.Resolution, "Camera: Resolution", profile.ProjectsIntoTube ? "Columns of the ECOTI's sensor (4:3). The real one is 640 x 480." : "Horizontal resolution of the thermal render. 320 approximates a real sensor.", new AcceptableValueRange<int>(128, 2048));
         s.Bind(profile.RefreshRate, "Camera: Refresh Rate", "Sensor refresh rate in Hz. The thermal camera only renders this often.", new AcceptableValueRange<int>(5, 240));
         s.Bind(profile.ThermalRange, "Camera: Range", "How far the thermal camera sees, in metres.", new AcceptableValueRange<float>(50f, 3000f));
         s.Bind(profile.DistanceFade, "Camera: Distance Fade", "Heat fades with distance, as in the game's thermal (the T-7 uses 0.03). 0 disables.", new AcceptableValueRange<float>(0f, 0.2f));
@@ -101,11 +101,11 @@ public class ThermalDeviceConfigSection(ThermalDeviceProfile profile) : IConfigS
         s.Bind(profile.UnsharpBias, "Sensor: Sharpen Bias", "", new AcceptableValueRange<float>(0f, 4f), advanced: true);
 
         // ── HUD and device overlay ──
-        s.Bind(profile.HudOffsetX, "HUD: Offset X", "In HUD canvas units (the screen is 1080 tall).", new AcceptableValueRange<float>(-1500f, 1500f));
+        s.Bind(profile.HudOffsetX, "HUD: Offset X", profile.ProjectsIntoTube ? "In HUD canvas units (the ECOTI's round display is 1080 across)." : "In HUD canvas units (the screen is 1080 tall).", new AcceptableValueRange<float>(-1500f, 1500f));
         s.Bind(profile.HudOffsetY, "HUD: Offset Y", "In HUD canvas units.", new AcceptableValueRange<float>(-540f, 540f));
         s.Bind(profile.HudScale, "HUD: Scale", "Scales the whole HUD about its centre.", new AcceptableValueRange<float>(0.25f, 2f));
         s.Bind(profile.OverlayOpacity, "HUD: Overlay Opacity", "How strongly the HUD (or overlay texture) is drawn.", new AcceptableValueRange<float>(0f, 1f));
-        s.Bind(profile.OverlayTint, "HUD: Overlay Tint", "Multiplied into the HUD (or overlay texture).");
+        s.Bind(profile.OverlayTint, "HUD: Overlay Tint", profile.ProjectsIntoTube ? "Not used: the ECOTI's HUD is light into the tube, so it takes the tube's phosphor colour." : "Multiplied into the HUD (or overlay texture).");
         s.Bind(profile.OverlayTexture, "HUD: Overlay Texture", "A bundle texture drawn over the view when the goggle has no HUD prefab. Empty for none.", advanced: true);
 
         // ── Right-eye cue ──

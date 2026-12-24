@@ -153,6 +153,7 @@ public class SetMaterialPropertiesPatch : ModulePatch
                 __instance.IsMotionBlurred = false;
 
                 ThermalMaterialProperties.ApplyOptic(device.MaterialInstance, HolosunThermalOptic.ScopeMode);
+                HolosunHud.Apply(device.MaterialInstance);
                 break;
 
             case EThermalDeviceType.FUSION_THERMAL_ZONE:

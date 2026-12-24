@@ -47,6 +47,11 @@ Shader "Thermals/ThermalTraceOverlay"
         _HeatFloor              ("Heat Floor (cold cutoff)", Range(0,1)) = 0.15
         _DebugHeat              ("DEBUG: Show Raw Heat",   Range(0,1))   = 0
 
+        // The Holosun's own HUD, over its picture. The rectangle is the sight's 4:3 screen in the picture.
+        _HudTex                 ("HUD",                    2D)           = "black" {}
+        _HudOpacity             ("HUD Opacity",            Range(0,1))   = 0
+        _HudRect                ("HUD Rectangle",          Vector)       = (0, 0.125, 1, 0.75)
+
         // Set only on the goggles' thermal camera, so the Holosun keeps its own look.
         _ZoneSensorFx           ("Goggle Sensor Effects",  Range(0,1))   = 0
         _ZoneNoiseTex           ("Goggle Noise Texture",   2D)           = "black" {}
@@ -244,7 +249,28 @@ Shader "Thermals/ThermalTraceOverlay"
                 edge = saturate(length(float2(gx, gy)));
             }
 
+            sampler2D   _HudTex;
+            float       _HudOpacity;
+            float4      _HudRect;
+
+            float4 Picture(v2f i);
+
             float4 frag(v2f i) : SV_Target
+            {
+                float4 picture = Picture(i);
+
+                if (_HudOpacity > 0.0 && _ZoneSensorFx < 0.5)
+                {
+                    float2 uv  = (i.uv - _HudRect.xy) / _HudRect.zw;
+                    float4 hud = tex2Dlod(_HudTex, float4(uv, 0, 0));
+                    float  on  = step(abs(uv.x - 0.5), 0.5) * step(abs(uv.y - 0.5), 0.5);
+                    picture.rgb = lerp(picture.rgb, hud.rgb, hud.a * on * _HudOpacity);
+                }
+
+                return picture;
+            }
+
+            float4 Picture(v2f i)
             {
                 float  heat         = SampleHeat(i.uv);
                 float4 thermalColor = HeatColor(heat);
@@ -275,6 +301,12 @@ Shader "Thermals/ThermalTraceOverlay"
                 // ═══ FULL: entire view mapped to thermal palette ══════════════
                 if (mode == 1)
                 {
+                    // With the thermal model the image is already on the display range: Heat Gain on top
+                    // would clip everything a little warm to solid colour. It still decides what is hot
+                    // enough to trace or outline.
+                    if (_WttSceneColorOn > 0.5)
+                        thermalColor = HeatColor(saturate(pow(SampleHeatRaw(i.uv), _HeatPower)));
+
                     return float4(ApplyNoise(thermalColor.rgb * _TraceIntensity, i.uv), 1.0);
                 }
 

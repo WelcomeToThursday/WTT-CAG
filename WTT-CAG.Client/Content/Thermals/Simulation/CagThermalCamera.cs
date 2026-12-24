@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Rendering;
+using WTT_CAG.Client.Content.Thermals;
 using WTT_CAG.Client.Content.Thermals.Fusion;
 using WTT_CAG.Client.Content.Thermals.Holosun;
 using WTT_CAG.Client.Core;
@@ -127,9 +128,6 @@ internal sealed class CagThermalCamera : MonoBehaviour
 
         if (!material || !_camera) { return; }
 
-        // Your own helmet, cover and goggle stay out of this camera's view, as they do in your own.
-        OwnHeadGear.Hide();
-
         ThermalWorld.Refresh();
         EnsureBuffers();
         EnsureTextures();
@@ -156,8 +154,6 @@ internal sealed class CagThermalCamera : MonoBehaviour
     // a camera whose thermal is switched off mid-way never runs a stale frame.
     public void Clear()
     {
-        OwnHeadGear.Restore();
-
         if (_sceneShared)
         {
             Shader.SetGlobalFloat(SceneColorOnId, 0f);
@@ -217,7 +213,10 @@ internal sealed class CagThermalCamera : MonoBehaviour
         _flip = !_flip;
 
         var holosun = IsHolosun;
-        var fused = IsFused;
+        // Black Hot on the goggles is a picture of the whole scene, not hot things over a dark ground: it
+        // gets the imager's range, with the background held off the end of it so it keeps its detail.
+        var picture = gameObject.name == FusionThermalZoneCamera.CameraObjectName && ThermalDeviceProfiles.Active is { } device && FusionThermalState.CurrentMode(device).BrightBackground;
+        var fused = IsFused && !picture;
         var below = fused ? ThermalWorld.FusedSigmaBelow.Value : ThermalWorld.ImagerSigmaBelow.Value;
         var above = fused ? ThermalWorld.FusedSigmaAbove.Value : ThermalWorld.ImagerSigmaAbove.Value;
         var span = fused ? ThermalWorld.FusedMinSpan.Value : ThermalWorld.ImagerMinSpan.Value;
@@ -230,17 +229,24 @@ internal sealed class CagThermalCamera : MonoBehaviour
         buffer.SetGlobalTexture(AgcPrevId, previous);
         buffer.SetGlobalVector(AgcParamsId, new Vector4(below, above, Mathf.Max(span, 1f), blend));
         // The Holosun reads against the air temperature rather than the view: it never re-adjusts as
-        // the sight comes up or a person walks in. The cold end sits 12 C under the air so shaded and
-        // sky-cooled surfaces (often 5-10 C under it) still show as a picture instead of all black;
-        // things near air temperature stay under the trace threshold and stay clear.
+        // the sight comes up or a person walks in. The span is the same in every season, so what counts
+        // as hot is always the same number of degrees over the air. (It used to run up to a fixed 36 C:
+        // in winter that stretched the range until ground at air temperature read as hot and the whole
+        // view filled with green.)
+        //   Trace, outline   starts to show about 1.5 C over the air, solid by about 3. Nothing shows when
+        //                    nothing in view is warmer than that.
+        //   Full view        20 C from 7 C under the air: enough contrast to make out a scene that is all
+        //                    within a few degrees, as on a winter night.
         if (holosun && ThermalWorld.HolosunFixedRange.Value)
         {
-            buffer.SetGlobalVector(AgcFixedId, new Vector4(1f, air - 12f, Mathf.Max(air + 22f, 36f), 0f));
+            var full = HolosunThermalOptic.ScopeMode == HolosunThermalOptic.FullScopeMode;
+
+            buffer.SetGlobalVector(AgcFixedId, full ? new Vector4(1f, air - 7f, air + 13f, 0f) : new Vector4(1f, air - 2.8f, air + 22.2f, 0f));
             buffer.SetGlobalVector(AgcParamsId, new Vector4(below, above, Mathf.Max(span, 1f), 1f));
         }
         else
         {
-            buffer.SetGlobalVector(AgcFixedId, ThermalWorld.FixedRange.Value ? new Vector4(1f, air - 5f, air + 25f, 0f) : Vector4.zero);
+            buffer.SetGlobalVector(AgcFixedId, ThermalWorld.FixedRange.Value ? new Vector4(1f, air - 5f, air + 25f, 0f) : new Vector4(0f, 0f, 0f, picture ? 0.25f : 0f));
         }
 
         buffer.Blit(_stats!, next, material, PassAgc);

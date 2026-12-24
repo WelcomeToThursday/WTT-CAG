@@ -13,6 +13,9 @@ public sealed class ThermalMode(string label, int renderMode, Color? hotColor = 
 
     public readonly bool? HeatKeyOnly = heatKeyOnly;
 
+    // The background is the bright part of the picture, on a display that glows in the dark.
+    public bool BrightBackground => RenderMode == 1 && HotColor is { } hotter && ColdColor is { } colder && hotter.grayscale < colder.grayscale;
+
     public static readonly ThermalMode Outline = new("OUTLINE", 2);
 
     public static readonly ThermalMode WhiteHot = new("WHITE HOT", 1, Color.white, Color.black);

@@ -7,6 +7,9 @@ using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Models.Utils;
 using SPTarkov.Server.Core.Services;
 using WTTServerCommonLib.Helpers;
+using SPTarkov.Server.Core.Helpers.Server;
+using System.Reflection;
+using Path = System.IO.Path;
 
 namespace WTTClothingAndGear.Utilities;
 
@@ -14,13 +17,44 @@ namespace WTTClothingAndGear.Utilities;
 public class BaseGameItemEdits(
     ISptLogger<BaseGameItemEdits> logger,
     TemplateTable templateTable,
-    SlotHelper slotHelper
+    SlotHelper slotHelper,
+    TradersTable tradersTable
 ):IOnLoad
 {
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
         EditFilters();
+        RemoveTraderOffers("54cb50c76803fa8b248b4571", "67506ca81f18589016006aa6"); // Prapor's PNV-57E barter: TraderHoser sells it for cash
         return Task.CompletedTask;
+    }
+
+    // Takes every offer of an item, with whatever is attached to it, out of a trader's stock.
+    private void RemoveTraderOffers(string traderId, string itemTpl)
+    {
+        if (!tradersTable.TryGetValue(traderId, out var trader) || trader.Assort?.Items == null)
+        {
+            logger.Warning($"[WTT-CAG] Trader {traderId} not found - its offers of {itemTpl} stay.");
+            return;
+        }
+
+        var assort = trader.Assort;
+        var removed = assort.Items.Where(item => item.Template == itemTpl && item.ParentId == "hideout").Select(item => item.Id.ToString()).ToHashSet();
+
+        foreach (var id in removed)
+        {
+            assort.BarterScheme?.Remove(id);
+            assort.LoyalLevelItems?.Remove(id);
+        }
+
+        // The offer itself, then its attachments down the tree.
+        for (var before = -1; before != removed.Count;)
+        {
+            before = removed.Count;
+            removed.UnionWith(assort.Items.Where(item => item.ParentId != null && removed.Contains(item.ParentId)).Select(item => item.Id.ToString()));
+        }
+
+        assort.Items = assort.Items.Where(item => !removed.Contains(item.Id.ToString())).ToList();
+        logger.Info($"[WTT-CAG] Removed {removed.Count} item(s) of {itemTpl} offers from trader {traderId}.");
     }
 
     private void EditFilters()
@@ -34,7 +68,8 @@ public class BaseGameItemEdits(
                     ModifySlotFilters(item, 0, 0, [
                         "6974ce066e50d4be623b8d9b",
                         "6974cf52ee1fb8a0683b8d9d",
-                        "6af8bebd979735ba4efe9805"
+                        "6af8bebd979735ba4efe9805",
+                        "6b2593ad6b2ffc768a547048" // PVS-21
                     ]);
                     break; //Pushing DTNVGs to TATM mount
                 case "689dbded6c7e684817080c29":
@@ -42,7 +77,8 @@ public class BaseGameItemEdits(
                         "6974ce066e50d4be623b8d9b",
                         "6974cf52ee1fb8a0683b8d9d",
                         "6af8bebd979735ba4efe9805",
-                        "5c11046cd174af02a012e42b"
+                        "5c11046cd174af02a012e42b",
+                        "6b2593ad6b2ffc768a547048" // PVS-21
                     ]);
                     break; //Pushing DTNVGs to Black Wilcox
                 case "689b8883b49f27df1c0873f8":
@@ -50,7 +86,8 @@ public class BaseGameItemEdits(
                         "6974ce066e50d4be623b8d9b",
                         "6974cf52ee1fb8a0683b8d9d",
                         "6af8bebd979735ba4efe9805",
-                        "6af9ccf0250e9b143053f7c8"
+                        "6af9ccf0250e9b143053f7c8",
+                        "6b2593ad6b2ffc768a547048" // PVS-21
                     ]);
                     break; //Pushing DTNVGs to Tan Wilcox
                 case "5f60b34a41e30a4ab12a6947":
@@ -190,14 +227,18 @@ public class BaseGameItemEdits(
 
 // The base-game goggles whose bundles CAG replaces with versions that have a slot in front of each
 // tube, and what those slots take. Real-world fitment:
-//   Tarsier Eclipse  friction-fits the objective barrels of the GPNVG-18 and the Armasight N-15.
-//   ECOTI brackets   PVS-31 bracket on the GPNVG-18 (Safran's L3 BNVD bracket is sold for the
-//                    PVS-31 and the GPNVG), PVS-14 bracket on the N-15, PNV-57 bracket on the
+//   Tarsier Eclipse  friction-fits the objective barrels of the GPNVG-18, Armasight N-15, PVS-14
+//                    and PVS-31A (and the PVS-14 of the SkeetIR combo, in goggles.jsonc).
+//   ECOTI brackets   PVS-31 bracket on the PVS-31A and the GPNVG-18 (Safran's L3 BNVD bracket is
+//                    sold for both), PVS-14 bracket on the PVS-14 and the N-15, PNV-57 bracket on the
 //                    PNV-57E and PNV-10T bracket on the PNV-10T (both custom adapter bands).
 // One item per tube slot, so a tube has either a Tarsier or an ECOTI, never both.
 //
 // Slot names are the slot transforms in the replacement bundles (mod_mount_000... per tube; the
-// PNV-10T's single tube is mod_mount).
+// PNV-10T's and PVS-14's single tube is mod_mount).
+//
+// A goggle whose replacement bundle isn't in the mod yet (in bundles\ and in bundles.json) is left as
+// it is: slots on a model without the slot transforms would have nothing to attach to.
 //
 // Runs last (PostLoad), after the mods' own items are made, so goggles cloned from these
 // (F-PANO from the GPNVG, DTNVS from the PNV-10T, PVS-21 from the N-15) don't inherit the tube
@@ -206,7 +247,8 @@ public class BaseGameItemEdits(
 public class BaseGameGoggleEdits(
     ISptLogger<BaseGameGoggleEdits> logger,
     TemplateTable templateTable,
-    SlotHelper slotHelper
+    SlotHelper slotHelper,
+    ModHelper modHelper
 ) : IOnLoad
 {
     private const string SlotProto = "55d30c4c4bdc2db4468b457e";
@@ -228,15 +270,28 @@ public class BaseGameGoggleEdits(
         new("PNV-57E", "67506ca81f18589016006aa6", "Headwear/nvgs/nvg_replacement/nvg_57e.bundle",
             ["mod_mount_000", "mod_mount_001"], [EcotiMountPnv57]),
         new("PNV-10T", "5c0696830db834001d23f5da", "Headwear/nvgs/nvg_replacement/nvg_alfa_pnv-10t.bundle",
-            ["mod_mount"], [EcotiMountPnv10T])
+            ["mod_mount"], [EcotiMountPnv10T]),
+        new("PVS-14", "57235b6f24597759bf5a30f1", "Headwear/nvgs/nvg_replacement/nvg_pvs_14.bundle",
+            ["mod_mount"], [Tarsier, EcotiMountPvs14]),
+        // WTT Content Backport's PVS-31A.
+        new("PVS-31A", "689b889473ebd6871805edd6", "Headwear/nvgs/nvg_replacement/nvg_l3_pvs31a.bundle",
+            ["mod_mount_000", "mod_mount_001"], [Tarsier, EcotiMountPvs31])
     ];
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
         var items = templateTable.Items;
+        var modFolder = modHelper.GetAbsolutePathToModFolder(Assembly.GetExecutingAssembly());
+        var manifest = File.ReadAllText(Path.Combine(modFolder, "bundles.json"));
 
         foreach (var goggle in Goggles)
         {
+            if (!File.Exists(Path.Combine(modFolder, "bundles", goggle.Bundle)) || !manifest.Contains($"\"{goggle.Bundle}\""))
+            {
+                logger.Info($"[WTT-CAG] {goggle.Name}: no replacement bundle yet ({goggle.Bundle}) - left without tube slots.");
+                continue;
+            }
+
             if (!items.TryGetValue(goggle.Id, out var item))
             {
                 logger.Warning($"[WTT-CAG] {goggle.Name}: no item '{goggle.Id}' in the database - its bundle and tube slots are not set.");

@@ -200,7 +200,7 @@ Shader "Thermals/ThermalScene"
             sampler2D _WttAgcPrev;
             float _WttStatsLod;
             float4 _WttAgcParams;  // x sigmas below the mean, y sigmas above, z minimum span C, w blend (1 = snap)
-            float4 _WttAgcFixed;   // x 1 = fixed range, y low C, z high C
+            float4 _WttAgcFixed;   // x 1 = fixed range, y low C, z high C, w least share of the span kept under the mean
 
             float4 frag(v2f i) : SV_Target
             {
@@ -217,7 +217,7 @@ Shader "Thermals/ThermalScene"
                 {
                     float mean = s.x / s.z;
                     float spread = sqrt(max(s.y / s.z - mean * mean, 0.0));
-                    float low = mean - _WttAgcParams.x * spread;
+                    float low = mean - max(_WttAgcParams.x * spread, _WttAgcFixed.w * _WttAgcParams.z);
                     float high = max(mean + _WttAgcParams.y * spread, low + _WttAgcParams.z);
                     target = float2(low, high);
                 }

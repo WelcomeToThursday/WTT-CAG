@@ -9,6 +9,7 @@ internal static class ConfigSections
 {
     public const string Thermal = "Thermal";
     public const string World = "World";
+    public const string Goggles = "Goggles";
     public const string DebugGeneral = "Thermal (debug) - General";
     public const string DebugHolosun = "Thermal (debug) - Holosun Optic";
     public const string DebugHeatModel = "Thermal (debug) - Heat Model";

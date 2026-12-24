@@ -14,10 +14,11 @@ namespace WTT_CAG.Client.Content.Thermals.Fusion;
 // Warm objects for the thermal model, drawn into its temperature image (degrees C) by every thermal
 // camera with HeatLayer.shader:
 //
-//   skin (head, hands)       the body temperature the game keeps on each player (HotObject, C);
+//   skin (head, hands)       between air and the body temperature the game keeps on each player
+//                            (HotObject, C), by Skin Warmth: skin runs cooler than the core;
 //                            corpses cool through CorpseCooling; exertion (running) adds to it
-//   clothing (body, legs)    between air and skin, by Clothing Warmth
-//   worn gear                between air and skin, by Gear Warmth
+//   clothing (body, legs)    between air and body temperature, by Clothing Warmth
+//   worn gear                between air and body temperature, by Gear Warmth
 //   weapons                  ThermalWeaponHeat: every part, by what it is, from the game's overheat
 //   anything else warm       the temperature the game gives it
 //
@@ -107,8 +108,11 @@ internal static class ThermalHeatLayer
     // ── Settings ────────────────────────────────────────────────────────────
 
     public static readonly ThermalSetting<bool> Enabled = new() { Default = true };
-    public static readonly ThermalSetting<float> ClothingWarmth = new() { Default = 0.7f };
-    public static readonly ThermalSetting<float> GearWarmth = new() { Default = 0.45f };
+    // Shares of the gap between air and core temperature that reach the surface. Bare skin: about 31 C
+    // in 15 C air, 25 C in -8 C. Clothing is insulation, so its outside sits nearer the air.
+    public static readonly ThermalSetting<float> SkinWarmth = new() { Default = 0.75f };
+    public static readonly ThermalSetting<float> ClothingWarmth = new() { Default = 0.4f };
+    public static readonly ThermalSetting<float> GearWarmth = new() { Default = 0.25f };
     public static readonly ThermalSetting<float> BarrelCPerOverheat = new() { Default = 2.5f };
     public static readonly ThermalSetting<float> Range = new() { Default = 600f };
     public static readonly ThermalSetting<float> ExertionHeat = new() { Default = 2.5f };
@@ -163,8 +167,7 @@ internal static class ThermalHeatLayer
         {
             var renderer = entry.Renderer;
 
-            // isVisible: rendered by some camera this frame, i.e. the active LOD.
-            if (!renderer || !renderer.enabled || !renderer.isVisible || !renderer.gameObject.activeInHierarchy) { continue; }
+            if (!IsDrawn(renderer)) { continue; }
 
             var bounds = renderer.bounds;
 
@@ -216,7 +219,7 @@ internal static class ThermalHeatLayer
 
         return entry.Kind switch
         {
-            Kind.Skin => source,
+            Kind.Skin => air + (source - air) * Warmth(SkinWarmth.Value, effort),
             Kind.Clothing => air + (source - air) * Warmth(ClothingWarmth.Value, effort),
             Kind.Gear => air + (source - air) * Warmth(GearWarmth.Value, effort),
             Kind.Weapon => air + Mathf.Max(0f, source - GameWeaponBaseC) * GameOverheatPerC * BarrelCPerOverheat.Value,
@@ -225,6 +228,18 @@ internal static class ThermalHeatLayer
     }
 
     private static float Warmth(float resting, float effort) => resting + (1f - resting) * 0.3f * effort;
+
+    // Whether the game itself draws this renderer's surface. CommandBuffer.DrawRenderer draws whatever it
+    // is given, so every heat pass asks first.
+    //   ShadowsOnly  how the game keeps your own helmet, goggle and other worn gear out of first person
+    //                (Dress.AdjustShadowMode): it casts a shadow but no camera sees it.
+    //   isVisible    rendered by some camera this frame, i.e. the active LOD. True for shadows-only
+    //                renderers too, because of their shadow.
+    public static bool IsDrawn(Renderer? renderer)
+    {
+        return renderer && renderer!.enabled && !renderer.forceRenderingOff && renderer.shadowCastingMode != ShadowCastingMode.ShadowsOnly
+            && renderer.isVisible && renderer.gameObject.activeInHierarchy;
+    }
 
     // Once per frame however many thermal cameras draw.
     private static void StepExertion()
@@ -254,9 +269,9 @@ internal static class ThermalHeatLayer
     public static string DescribeBody(HotObject? torso)
     {
         var air = AirC;
-        var skin = torso ? torso!.TemperatureCelsio : air;
+        var core = torso ? torso!.TemperatureCelsio : air;
 
-        return $"skin {skin:F1} C, clothing {air + (skin - air) * ClothingWarmth.Value:F1} C, gear {air + (skin - air) * GearWarmth.Value:F1} C (air {air:F1} C)";
+        return $"skin {air + (core - air) * SkinWarmth.Value:F1} C, clothing {air + (core - air) * ClothingWarmth.Value:F1} C, gear {air + (core - air) * GearWarmth.Value:F1} C (core {core:F1} C, air {air:F1} C)";
     }
 
     // ── Finding warm objects ────────────────────────────────────────────────

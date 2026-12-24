@@ -2954,6 +2954,15 @@
       ]
     },
     {
+      "key": "Headwear/nvgs/nvg_replacement/nvg_pvs_14.bundle",
+      "dependencyKeys": [
+        "assets/commonassets/physics/physicsmaterials.bundle",
+        "assets/content/items/equipment/nvg_pvs14/pvs14_textures.bundle",
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
       "key": "Headwear/nvgs/pvs_21.bundle",
       "dependencyKeys": [
         "assets/commonassets/physics/physicsmaterials.bundle",

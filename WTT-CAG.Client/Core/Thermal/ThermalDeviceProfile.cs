@@ -59,6 +59,9 @@ public class ThermalDeviceProfile(string name, string templateId)
 
     public ThermalMode[] Modes = [ThermalMode.Outline];
 
+    // An accessory in front of a tube (ECOTI): its picture goes into the tube, not over the view.
+    public bool ProjectsIntoTube;
+
     // A clip-on's HUD goes dark with its thermal; a fused goggle keeps its HUD up.
     public bool HudNeedsThermal;
 

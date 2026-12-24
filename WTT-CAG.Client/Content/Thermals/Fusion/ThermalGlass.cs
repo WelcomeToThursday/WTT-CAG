@@ -264,8 +264,8 @@ internal static class ThermalGlass
         {
             var renderer = pane.Renderer;
 
-            // A broken window is disabled or gone.
-            if (!renderer || !renderer.enabled || !renderer.isVisible || !renderer.gameObject.activeInHierarchy) { continue; }
+            // A broken window is disabled or gone; your own goggle's lenses are shadows-only.
+            if (!ThermalHeatLayer.IsDrawn(renderer)) { continue; }
 
             var bounds = renderer.bounds;
 

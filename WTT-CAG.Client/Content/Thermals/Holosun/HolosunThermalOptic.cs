@@ -13,6 +13,7 @@ public class HolosunThermalOptic : MonoBehaviour
     public const string TemplateId = "b0b2840b9daf26136be3884c";
 
     private const string OpticCameraName = "BaseOpticCamera";
+    public const int FullScopeMode = 1;
     private const int RedDotScopeMode = 3;
 
     private ThermalVision? _thermalVision;
@@ -79,6 +80,8 @@ public class HolosunThermalOptic : MonoBehaviour
 
     private void OnDestroy()
     {
+        HolosunHud.Hide();
+
         if (_thermalVision)
         {
             if (_thermalSuppressed) { _thermalVision!.On = true; }

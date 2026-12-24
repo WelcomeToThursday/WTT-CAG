@@ -58,6 +58,10 @@ internal static class TubeAccessories
         ["67506ca81f18589016006aa6"] = new Layout("PNV-57E", 2, new Dictionary<string, int> { ["mod_mount_000"] = 0, ["mod_mount_001"] = 1 }),
         // PNV-10T
         ["5c0696830db834001d23f5da"] = new Layout("PNV-10T", 1, new Dictionary<string, int> { ["mod_mount"] = 0 }),
+        // PVS-14
+        ["57235b6f24597759bf5a30f1"] = new Layout("PVS-14", 1, new Dictionary<string, int> { ["mod_mount"] = 0 }),
+        // PVS-31A (WTT Content Backport)
+        ["689b889473ebd6871805edd6"] = new Layout("PVS-31A", 2, new Dictionary<string, int> { ["mod_mount_000"] = 0, ["mod_mount_001"] = 1 }),
         // PVS-14 + SkeetIR on a dual mount: the SkeetIR is the left eye, the PVS-14 (and its mod_mount,
         // at x=+0.031 on the model) the right.
         ["6af8bebd979735ba4efe9805"] = new Layout("PVS-14 + SkeetIR", 2, new Dictionary<string, int> { ["mod_mount"] = 1 }),

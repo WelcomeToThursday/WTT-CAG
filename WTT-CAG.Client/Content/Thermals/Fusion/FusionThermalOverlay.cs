@@ -3,6 +3,7 @@ using BSG.CameraEffects;
 using UnityEngine;
 using UnityEngine.Rendering;
 using WTT_CAG.Client.Config;
+using WTT_CAG.Client.Content.Goggles;
 using WTT_CAG.Client.Core;
 using WTT_CAG.Client.Core.Compat;
 using WTT_CAG.Client.Core.Thermal;
@@ -83,6 +84,18 @@ public class FusionThermalOverlay : MonoBehaviour
         if (_commandBuffer == null) { return; }
 
         _commandBuffer.Clear();
+
+        EcotiProjection.Build(_camera, HostNVG, OverlayMaterial);
+
+        // The ECOTI's picture is light in the tube: nothing is drawn over the view.
+        if (ThermalDeviceProfiles.Active?.ProjectsIntoTube == true)
+        {
+            DisplayPathActive = true;
+            ReleaseDisplay();
+            SetAttached(false, _attachedEvent);
+            LogStateOnce("Idle - the ECOTI projects into the tube.");
+            return;
+        }
 
         var displayRenderer = DisplayRendererThisFrame();
 
@@ -295,6 +308,7 @@ public class FusionThermalOverlay : MonoBehaviour
     {
         SetAttached(false, _attachedEvent);
         ReleaseDisplay();
+        EcotiProjection.Release();
         DisplayPathActive = false;
 
         _commandBuffer?.Release();

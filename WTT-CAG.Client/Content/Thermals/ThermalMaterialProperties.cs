@@ -90,6 +90,10 @@ public static class ThermalMaterialProperties
     private const float CoverageContour = 2f;
     private const int ContourRenderMode = 2;
 
+    // Black Hot fills the display with its brightest shade. At full brightness that is a lamp in the eye on
+    // a dark night and hides the night vision around it, so it runs dimmed.
+    private const float BrightBackgroundDimming = 0.35f;
+
     private static readonly Vector4[] ZoneBuffer = new Vector4[ThermalDeviceProfile.MaxZones];
 
     private static string? _lastTubeClipState;
@@ -235,7 +239,8 @@ public static class ThermalMaterialProperties
         var hud = FusionThermalHud.Instance;
         var overlay = hud && hud!.Profile == profile && hud.IsVisible && hud.Texture ? hud.Texture : profile.ResolveOverlayTexture();
 
-        if (overlay)
+        // The ECOTI's HUD goes into the tube with its picture (EcotiProjection), never over the view.
+        if (overlay && !profile.ProjectsIntoTube)
         {
             material.SetTexture(OverlayTex, overlay);
             material.SetFloat(OverlayOpacity, profile.OverlayOpacity.Value);
@@ -279,7 +284,7 @@ public static class ThermalMaterialProperties
 
         material.SetColor(SensorHotColor, hot);
         material.SetColor(SensorColdColor, cold);
-        material.SetFloat(SensorIntensity, profile.TraceIntensity.Value);
+        material.SetFloat(SensorIntensity, mode.BrightBackground ? Mathf.Min(profile.TraceIntensity.Value, 1f) * BrightBackgroundDimming : profile.TraceIntensity.Value);
         material.SetVector(SensorHeatAxis, projectable ? (Vector4)(span / spanSq) : Vector4.zero);
         material.SetFloat(SensorHeatProjection, projectable ? 1f : 0f);
 

@@ -4,6 +4,7 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.Rendering;
 using WTT_CAG.Client.Config;
+using WTT_CAG.Client.Content.Goggles;
 using WTT_CAG.Client.Content.Thermals.Simulation;
 using WTT_CAG.Client.Core.Thermal;
 using WTT_CAG.Client.Core;
@@ -111,10 +112,15 @@ public class FusionThermalZoneCamera : MonoBehaviour
 
     private static ThermalDeviceProfile? DeviceProfile => ThermalDeviceProfiles.Active;
 
+    // The thermal model already stretches the view to its display range (ThermalScene AGC, never
+    // narrower than Fused Minimum Span). A second stretch here undid that minimum: a flat scene blew up
+    // into noise. So the goggle's own auto gain only runs on the game's thermal.
+    private static bool OwnAutoGain => !ThermalWorld.Active && (DeviceProfile?.AutoGain.Value ?? false);
+
     private static float LogicalFov => Mathf.Clamp(DeviceProfile?.Fov.Value ?? 40f, 5f, 90f);
 
-    // What the camera renders: Capture FOV when it is wider than FOV, else FOV.
-    private static float CaptureFov => Mathf.Clamp(Mathf.Max(DeviceProfile?.CaptureFov.Value ?? 0f, LogicalFov), 5f, 90f);
+    // What the camera renders: the widest of FOV, Capture FOV and what an ECOTI's circle needs.
+    private static float CaptureFov => Mathf.Clamp(Mathf.Max(DeviceProfile?.CaptureFov.Value ?? 0f, LogicalFov, EcotiProjection.NeededFov), 5f, 90f);
 
     private static int ZoneResolution => DeviceProfile?.Resolution.Value ?? 640;
     private static bool ZoneCullingEnabled => DeviceProfile?.CullLayers.Value ?? false;
@@ -407,7 +413,7 @@ public class FusionThermalZoneCamera : MonoBehaviour
         var profile = DeviceProfile;
 
         // Also sampled for Show Raw Heat, which logs the scene's heat spread for tuning.
-        if (profile == null || !(profile.AutoGain.Value || ThermalConfigSection.DebugShowRawHeat.Value || _probeRequested) || !_agcRt || !_agcMaterial) { return; }
+        if (profile == null || !(OwnAutoGain || ThermalConfigSection.DebugShowRawHeat.Value || _probeRequested) || !_agcRt || !_agcMaterial) { return; }
 
         var now = Time.unscaledTime;
 
@@ -502,7 +508,7 @@ public class FusionThermalZoneCamera : MonoBehaviour
             CagLog.Info($"[WTT-CAG] Scene heat over {live * 100 / count}% of the view: 2% {At(0.02f):F3} | 50% {At(0.5f):F3} | 90% {At(0.9f):F3} | 99% {At(0.99f):F3} | max {_agcScratch[count - 1]:F3}. Auto gain range {_agcLow:F3}-{_agcHigh:F3}.");
         }
 
-        if (!(DeviceProfile?.AutoGain.Value ?? false)) { return; }
+        if (!OwnAutoGain) { return; }
 
         high = Mathf.Max(high, low + AgcMinSpan);
 
@@ -756,16 +762,28 @@ public class FusionThermalZoneCamera : MonoBehaviour
         }
 
         // Neutral bounds equal AGC off, so this can be on from the first frame and ramp.
-        var autoGain = profile.AutoGain.Value && _agcMaterial;
+        // With the thermal model on, the image arrives already ranged: auto gain is "on" with neutral
+        // bounds, which leaves Heat Gain out of what is drawn. Applying it too clipped everything more
+        // than a few degrees over the background to flat white in White Hot. Heat Gain still decides
+        // what is hot enough to outline.
+        var ranged = ThermalWorld.Active;
+        var autoGain = ranged || (OwnAutoGain && _agcMaterial);
 
         _sensorMaterial.SetFloat(AgcOnID, autoGain ? 1f : 0f);
-        _sensorMaterial.SetFloat(AgcLowID, _agcLow);
-        _sensorMaterial.SetFloat(AgcHighID, _agcHigh);
+        _sensorMaterial.SetFloat(AgcLowID, ranged ? 0f : _agcLow);
+        _sensorMaterial.SetFloat(AgcHighID, ranged ? 1f : _agcHigh);
     }
 
-    private int DesiredWidth => Mathf.Clamp(ZoneResolution, 128, 1024);
+    private static bool ForEcoti => DeviceProfile?.ProjectsIntoTube == true;
 
-    private int DesiredHeight => Mathf.Max(16, Mathf.RoundToInt(DesiredWidth / Mathf.Max(0.1f, _hostCamera!.aspect)));
+    // Resolution is the render's width; for the ECOTI it is the sensor's own (see EcotiProjection.RenderRows).
+    private int DesiredWidth => ForEcoti
+        ? Mathf.RoundToInt(DesiredHeight * Mathf.Max(0.1f, _hostCamera!.aspect))
+        : Mathf.Clamp(ZoneResolution, 128, 2048);
+
+    private int DesiredHeight => ForEcoti
+        ? EcotiProjection.RenderRows(ZoneResolution)
+        : Mathf.Max(16, Mathf.RoundToInt(DesiredWidth / Mathf.Max(0.1f, _hostCamera!.aspect)));
 
     private void AllocateRenderTexture()
     {
@@ -837,7 +855,10 @@ public class FusionThermalZoneCamera : MonoBehaviour
             ResetViewport();
         }
 
-        transform.position = _hostCamera!.transform.position;
+        // An ECOTI sees from beside the objective it is clipped to; a fused goggle's sensor counts as at the eye.
+        transform.position = ForEcoti
+            ? _hostCamera!.transform.TransformPoint(EcotiProjection.SensorOffset)
+            : _hostCamera!.transform.position;
         transform.rotation = _hostCamera!.transform.rotation;
 
         if (!Mathf.Approximately(_thermalCamera!.aspect, _hostCamera.aspect))

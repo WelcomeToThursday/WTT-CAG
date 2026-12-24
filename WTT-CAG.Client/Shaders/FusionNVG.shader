@@ -27,6 +27,9 @@
 // Alpha is NOT used: the game's sensor effects and image effects that run after
 // the sensor's pass 0 do not keep it. Brightness is applied here, not in the sensor.
 //
+// FUSION_GOGGLE_INJECT is separate: the ECOTI's picture as plain light (one channel), which CAG hands to
+// Borkel's renderer to add to a tube's input. He cuts it to the display's circle and amplifies it.
+//
 // Two passes run the same program:
 //   FUSION_GOGGLE_OVERLAY - alpha-blended over the finished frame (the path described above).
 //   FUSION_GOGGLE_DISPLAY - written straight (colour + coverage, no blending) into a render
@@ -103,6 +106,11 @@ Shader "Thermals/FusionNVG"
         // (hot - cold) / |hot - cold|^2, worked out in C#: heat = dot(rgb - cold, axis).
         _SensorHeatAxis      ("Sensor Heat Axis",    Vector)      = (0,0,0,0)
         // 1 = read heat back through the palette, 0 = max(rgb) (legacy sensor or flat palette).
+        // ECOTI projection: screen to sensor UV scale that keeps it on the world at the current view.
+        _InjectUvScale       ("Injection UV Scale",  Float)       = 1
+        _InjectHudTex        ("Injection HUD",       2D)          = "black" {}
+        _InjectHudGain       ("Injection HUD Gain",  Float)       = 0
+        _InjectHudAspect     ("Injection HUD Aspect", Float)      = 1
         _SensorHeatProjection("Sensor Heat Projection", Range(0,1)) = 0
     }
 
@@ -166,6 +174,12 @@ Shader "Thermals/FusionNVG"
         float     _SensorIntensity;
         float4    _SensorHeatAxis;
         float     _SensorHeatProjection;
+        float     _InjectUvScale;
+        sampler2D _InjectHudTex;
+        float     _InjectHudGain;
+        float     _InjectHudAspect;
+        float4    _InjectHudCircles[4];   // per tube: centre (screen UV), radius (screen heights), 1 = on
+        float4    _ThermalZoneRT_TexelSize;
 
         // Standard blit vertex path. No manual y-flip: Blit's own quad
         // already carries the right UV orientation for the platform.
@@ -310,6 +324,46 @@ Shader "Thermals/FusionNVG"
             return (_TubeMaskSoftness > 0.001)
                 ? smoothstep(0.5 - _TubeMaskSoftness, 0.5 + _TubeMaskSoftness, v)
                 : step(0.5, v);
+        }
+
+        // The light an ECOTI's display gives off at this point of the view: black is no light at all.
+        float4 fragInject(v2f i) : SV_Target
+        {
+            float2 uv = 0.5 + (i.uv - 0.5) * _InjectUvScale;
+            float fade = SensorUvFade(uv);
+            // The sensor is coarser than the screen, and it is seen through the collimator and the objective:
+            // a small soft filter takes the pixel steps off edges.
+            float2 t = _ThermalZoneRT_TexelSize.xy * 0.5;
+            float3 rgb = (tex2Dlod(_ThermalZoneRT, float4(uv + float2( t.x,  t.y), 0, 0)).rgb
+                        + tex2Dlod(_ThermalZoneRT, float4(uv + float2(-t.x,  t.y), 0, 0)).rgb
+                        + tex2Dlod(_ThermalZoneRT, float4(uv + float2( t.x, -t.y), 0, 0)).rgb
+                        + tex2Dlod(_ThermalZoneRT, float4(uv + float2(-t.x, -t.y), 0, 0)).rgb) * 0.25;
+
+            float3 lineCol;
+            float cov;
+            ContourSample(rgb, lineCol, cov);
+
+            float picture = dot(rgb, float3(0.2126, 0.7152, 0.0722)) * min(_SensorIntensity, 1.0);
+            float light = (_ThermalCoverageMode > 1.5) ? cov : picture;
+
+            light *= fade;
+
+            // The ECOTI's HUD, once in each ECOTI's circle: its square canvas exactly holds the circle.
+            [branch]
+            if (_InjectHudGain > 0.0)
+            {
+                [unroll]
+                for (int k = 0; k < 4; k++)
+                {
+                    float4 c = _InjectHudCircles[k];
+                    float2 p = (i.uv - c.xy) * float2(_InjectHudAspect, 1.0) / max(c.z, 0.0001);
+                    float4 h = tex2Dlod(_InjectHudTex, float4(p * 0.5 + 0.5, 0, 0));
+                    float inside = step(dot(p, p), 1.0) * c.w;
+                    light += dot(h.rgb, float3(0.2126, 0.7152, 0.0722)) * h.a * inside * _InjectHudGain;
+                }
+            }
+
+            return float4(light, 0, 0, 1);
         }
 
         float4 frag(v2f i) : SV_Target
@@ -476,6 +530,22 @@ Shader "Thermals/FusionNVG"
             // Unity's default target (2.5) compiles for D3D11 feature level 9.3, whose instruction and
             // branching limits this pass outgrew; when it fails, Unity silently substitutes its error
             // shader. 3.5 is full shader model 4, which every machine running EFT has.
+            #pragma target 3.5
+            ENDCG
+        }
+
+        Pass
+        {
+            Name "FUSION_GOGGLE_INJECT"
+            Cull Off
+            ZWrite Off
+            ZTest Always
+            Fog { Mode Off }
+            Blend One Zero
+
+            CGPROGRAM
+            #pragma vertex   vert
+            #pragma fragment fragInject
             #pragma target 3.5
             ENDCG
         }

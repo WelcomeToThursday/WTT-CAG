@@ -84,7 +84,6 @@ public class Plugin : BaseUnityPlugin
             EnablePatch(new EmitBleedingPatch());
             EnablePatch(new PlayHitEffectPatch());
             EnablePatch(new PlayStepSoundPatch());
-            EnablePatch(new InventoryScreenClosePatch());
             EnablePatch(new SprintStepSoundPatch());
             FootprintDecals.Install();
 
@@ -92,10 +91,14 @@ public class Plugin : BaseUnityPlugin
             EnablePatch(new ThermalVisionPreCullPatch());
             EnablePatch(new ThermalVisionPostRenderPatch());
             EnablePatch(new ThermalVisionDisablePatch());
+            EnablePatch(new HolosunAimFovPatch());
         }
 
         // The sun's seasonal path needs nothing from the bundle.
         EnablePatch(new RealSunPatch());
+
+        EnablePatch(new NeckStrainTurnPatch());
+        EnablePatch(new InventoryScreenClosePatch());
 
         // Clothing icons: vanilla's renderer jams for the session if the clothing screen closes mid-batch.
         EnablePatch(new ClothingIconRenderPatch());
@@ -137,6 +140,7 @@ public class Plugin : BaseUnityPlugin
         if (BorkelNvg.Available && Bundle) { TubeOptics.Tick(); }
         if (BorkelNvg.Available) { GoggleGeometry.Tick(); }
 
+        NeckStrain.Tick();
         Footprints.Tick();
 
         if (KeyboardConfigSection.ThermalModeKey?.Value.IsDown() == true) { FusionThermalState.CycleMode(); }

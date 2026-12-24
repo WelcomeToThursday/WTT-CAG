@@ -12,7 +12,13 @@ using WTT_CAG.Client.Core;
 
 namespace WTT_CAG.Client.Content.Thermals.Fusion;
 
-// Instantiates the HUD prefab and renders it into a screen-sized texture used as the device overlay.
+// Instantiates a HUD prefab and renders it into a texture.
+//
+//   Fused goggles  a screen-sized texture, drawn over the view as the device overlay.
+//   ECOTI          a square texture the size of its round display: the circle touches the canvas's sides.
+//   Holosun        a 4:3 texture, the sight's own screen (HolosunHud).
+//
+// The canvas is always 1080 units tall. Elements are found by name; any of them can be left out.
 public class FusionThermalHud : MonoBehaviour
 {
     private const string CameraObjectName = "WTT_CAG_FusionThermalHudCamera";
@@ -36,6 +42,16 @@ public class FusionThermalHud : MonoBehaviour
     public ThermalDeviceProfile? Profile { get; private set; }
 
     public static FusionThermalHud? Instance { get; private set; }
+
+    // A display with its own size and labels rather than a goggle's. Zero: the size of the screen.
+    private Vector2Int _fixedSize;
+    private Func<string>? _modeText;
+    private Func<string>? _zoomText;
+    private ThermalSetting<float>? _offsetX;
+    private ThermalSetting<float>? _offsetY;
+    private ThermalSetting<float>? _scale;
+
+    public const int TubeDisplayPixels = 1080;
 
     private Camera? _hostCamera;
     private Camera? _hudCamera;
@@ -89,6 +105,37 @@ public class FusionThermalHud : MonoBehaviour
         var self = go.AddComponent<FusionThermalHud>();
         self._hostCamera = hostCamera;
         self.Profile = profile;
+        self._offsetX = profile.HudOffsetX;
+        self._offsetY = profile.HudOffsetY;
+        self._scale = profile.HudScale;
+
+        if (profile.ProjectsIntoTube) { self._fixedSize = new Vector2Int(TubeDisplayPixels, TubeDisplayPixels); }
+
+        self.Build(prefab!);
+        Instance = self;
+
+        return self;
+    }
+
+    // A HUD for a display that isn't a goggle's: its own pixels, labels and placement.
+    public static FusionThermalHud? CreateDisplay(string prefabName, Camera hostCamera, Vector2Int size, Func<string> mode, Func<string> zoom,
+        ThermalSetting<float> offsetX, ThermalSetting<float> offsetY, ThermalSetting<float> scale)
+    {
+        var prefab = ThermalAssets.LoadHudPrefab(prefabName);
+
+        if (!prefab) { return null; }
+
+        var go = new GameObject($"WTT_CAG_{prefabName}Camera");
+        go.transform.position = ParkedPosition + Vector3.right * 100f;
+
+        var self = go.AddComponent<FusionThermalHud>();
+        self._hostCamera = hostCamera;
+        self._fixedSize = size;
+        self._modeText = mode;
+        self._zoomText = zoom;
+        self._offsetX = offsetX;
+        self._offsetY = offsetY;
+        self._scale = scale;
         self.Build(prefab!);
 
         return self;
@@ -127,6 +174,13 @@ public class FusionThermalHud : MonoBehaviour
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = _hudCamera;
             canvas.planeDistance = 1f;
+
+            // A canvas scaler works from the screen's size, which isn't this display's.
+            if (_fixedSize != default && instance.TryGetComponent<CanvasScaler>(out var scaler))
+            {
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+                scaler.scaleFactor = _fixedSize.y / CanvasHeight;
+            }
         }
         else
         {
@@ -149,8 +203,6 @@ public class FusionThermalHud : MonoBehaviour
 
         _nextPacketLossBurst = Time.unscaledTime + UnityEngine.Random.Range(60f, 180f);
 
-        Instance = this;
-
         CagLog.Info($"[WTT-CAG] Built HUD '{prefab.name}' | {_texture!.width}x{_texture.height} | display: {(bool)_display} tape: {(bool)_compassTape} heading: {(bool)_heading} missionTime: {(bool)_missionTime} mode: {(bool)_mode} rta: {(bool)_rtaStatus} runTime: {(bool)_runTime} zoom: {(bool)_zoom} packetLoss: {(bool)_packetLoss}");
     }
 
@@ -166,8 +218,8 @@ public class FusionThermalHud : MonoBehaviour
 
     private void AllocateTexture()
     {
-        var width = Mathf.Max(Screen.width, 16);
-        var height = Mathf.Max(Screen.height, 16);
+        var width = _fixedSize != default ? _fixedSize.x : Mathf.Max(Screen.width, 16);
+        var height = _fixedSize != default ? _fixedSize.y : Mathf.Max(Screen.height, 16);
 
         if (_texture && _texture!.width == width && _texture.height == height) { return; }
 
@@ -230,6 +282,7 @@ public class FusionThermalHud : MonoBehaviour
 
         _visible = visible;
         _dirty = visible;
+        _nextSlowUpdate = 0f;
 
         if (!visible && _hudCamera) { _hudCamera!.enabled = false; }
     }
@@ -264,6 +317,11 @@ public class FusionThermalHud : MonoBehaviour
             SetText(_runTime, FormatClock(TimeSpan.FromSeconds(FusionThermalState.RunTimeSeconds(Profile))));
             SetText(_mode, FusionThermalState.ModeLabel(Profile));
             SetText(_zoom, FusionThermalState.ZoomLabel(Profile));
+        }
+        else
+        {
+            if (_modeText != null) { SetText(_mode, _modeText()); }
+            if (_zoomText != null) { SetText(_zoom, _zoomText()); }
         }
 
         if (Time.unscaledTime >= _nextRtaScan)
@@ -303,10 +361,10 @@ public class FusionThermalHud : MonoBehaviour
 
     private void ApplyPlacement()
     {
-        if (!_display || Profile == null) { return; }
+        if (!_display || _offsetX == null || _offsetY == null || _scale == null) { return; }
 
-        var offset = new Vector2(Profile.HudOffsetX.Value, Profile.HudOffsetY.Value);
-        var scale = Mathf.Max(Profile.HudScale.Value, 0.01f);
+        var offset = new Vector2(_offsetX.Value, _offsetY.Value);
+        var scale = Mathf.Max(_scale.Value, 0.01f);
 
         if (Mathf.Abs(offset.x - _appliedOffset.x) < 0.01f && Mathf.Abs(offset.y - _appliedOffset.y) < 0.01f && Mathf.Abs(scale - _appliedScale) < 0.0001f)
         {

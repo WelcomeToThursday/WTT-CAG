@@ -1,8 +1,10 @@
 using UnityEngine;
 
 using BepInEx.Configuration;
+using WTT_CAG.Client.Content.Goggles;
 using WTT_CAG.Client.Content.Thermals;
 using WTT_CAG.Client.Content.Thermals.Fusion;
+using WTT_CAG.Client.Content.Thermals.Holosun;
 using WTT_CAG.Client.Content.Thermals.Simulation;
 using WTT_CAG.Client.Core;
 using WTT_CAG.Client.Core.Compat;
@@ -76,12 +78,20 @@ public class ThermalConfigSection : IConfigSection
             FusedDisplayThroughBorkel = release.Entry("Fused Display Through Borkel NVGs", true, "The fusion goggles show their thermal and HUD as a display inside Borkel's night vision, behind the tubes, like the real rear-projection goggles: in its own colour, not amplified, and through the same eyepiece (distortion, vignette, housing). Off: drawn on top of his image as before.");
         }
 
+        if (BorkelNvg.Api)
+        {
+            release.Bind(EcotiProjection.Brightness, "ECOTI Brightness", "How brightly the ECOTI clip-on shines its picture into the tube. The tube amplifies it with the scene, so it looks bolder on dark nights.", new AcceptableValueRange<float>(0.01f, 0.4f));
+        }
+
+        release.Bind(HolosunHud.Enabled, "Holosun HUD", "Show the Holosun's mode, zoom and battery on its screen in the thermal modes.");
+
         ThermalDeviceProfiles.Init();
 
         if (!TuningEnabled) { return; }
 
         if (BorkelNvg.Api)
         {
+            new SectionBinder(cfg, ConfigSections.DebugTubeAccessories, 900).Bind(EcotiProjection.Transmission, "ECOTI Combiner", "How much of the scene's light still gets into the objective past the ECOTI, 0-1. An estimate.", new AcceptableValueRange<float>(0.3f, 1f));
             new SectionBinder(cfg, ConfigSections.DebugTubeAccessories).Bind(FusedCombinerTransmission, "Fused Display Combiner", "How much of the tube image passes the fused goggles' beam combiner, 0-1. An estimate; real combiners lose some of the tube's light.", new AcceptableValueRange<float>(0.3f, 1f));
         }
 
@@ -127,12 +137,13 @@ public class ThermalConfigSection : IConfigSection
         heat.Bind(ThermalWorld.GainSeconds, "Auto Gain Speed", "T-7 and thermal scopes: seconds for the display range to settle after the view changes.", new AcceptableValueRange<float>(0.1f, 5f));
         heat.Bind(ThermalWorld.FusedGainSeconds, "Fused Auto Gain Speed", "Goggles and Holosun: seconds for the display range to settle after the view changes. Slower keeps the picture steady when you raise the sight or a person walks into view.", new AcceptableValueRange<float>(0.1f, 10f));
         heat.Bind(ThermalWorld.SkyGainWeight, "Sky Weight", "How much sky counts towards the display range: 0 = ignored, 1 = like ground.", new AcceptableValueRange<float>(0f, 1f), advanced: true);
-        heat.Bind(ThermalWorld.HolosunFixedRange, "Holosun Steady Range", "The Holosun reads against the air temperature (12 C under it to 22 C over it, at least up to 36 C) instead of adjusting to the view, so it never re-settles when you aim or someone walks into view. Off: Fused auto gain like the goggles.");
+        heat.Bind(ThermalWorld.HolosunFixedRange, "Holosun Steady Range", "The Holosun reads against the air temperature (a fixed span around it, the same in every season) instead of adjusting to the view, so it never re-settles when you aim or someone walks into view. Off: Fused auto gain like the goggles.");
         heat.Bind(ThermalWorld.FixedRange, "Fixed Range", "Debug: no auto gain; the display runs from 5 C under the air temperature to 25 C over it.", advanced: true);
 
         // Warm objects.
         heat.Bind(ThermalHeatLayer.Enabled, "Bodies and Gear", "Draw bodies, worn gear, weapon barrels and other warm objects at the temperatures below. Off: they read as plain surfaces.");
-        heat.Bind(ThermalHeatLayer.ClothingWarmth, "Clothing Warmth", "How much of the body's heat clothing shows: 0 = air temperature, 1 = as hot as skin.", new AcceptableValueRange<float>(0f, 1f));
+        heat.Bind(ThermalHeatLayer.SkinWarmth, "Skin Warmth", "How much of the body's heat bare skin shows: 0 = air temperature, 1 = core body temperature.", new AcceptableValueRange<float>(0f, 1f));
+        heat.Bind(ThermalHeatLayer.ClothingWarmth, "Clothing Warmth", "How much of the body's heat clothing shows: 0 = air temperature, 1 = core body temperature.", new AcceptableValueRange<float>(0f, 1f));
         heat.Bind(ThermalHeatLayer.ExertionHeat, "Exertion Heat", "Degrees C a player's skin rises after a long sprint. Builds over about a minute of running and fades over a few minutes of rest; more of the heat also shows through clothing. 0 = off.", new AcceptableValueRange<float>(0f, 6f));
         heat.Bind(ThermalHeatLayer.GearWarmth, "Gear Warmth", "The same for worn gear (vests, rigs, backpacks, helmets).", new AcceptableValueRange<float>(0f, 1f));
         heat.Bind(ThermalHeatLayer.BarrelCPerOverheat, "Barrel Heating", "Degrees C a barrel's throat gains per 1% of the game's weapon overheat. Every other part of the weapon (gas block, muzzle device, suppressor, receiver, handguard, fittings) takes its own share of it, with its own delay. 2.5 puts a barrel near 100 C after about one magazine.", new AcceptableValueRange<float>(0f, 10f));
@@ -159,6 +170,11 @@ public class ThermalConfigSection : IConfigSection
         holosun.Bind(GlowIntensity, "Trace Glow Intensity", "", new AcceptableValueRange<float>(0f, 1f));
         holosun.Bind(OutlineIntensity, "Outline Intensity", "", new AcceptableValueRange<float>(0f, 5f));
         holosun.Bind(OutlineWidth, "Outline Width", "", new AcceptableValueRange<float>(0.001f, 0.02f));
+
+        holosun.Bind(HolosunHud.Opacity, "HUD: Opacity", "", new AcceptableValueRange<float>(0f, 1f));
+        holosun.Bind(HolosunHud.Scale, "HUD: Scale", "Scales the whole HUD about its centre.", new AcceptableValueRange<float>(0.25f, 2f));
+        holosun.Bind(HolosunHud.OffsetX, "HUD: Offset X", "In HUD canvas units (the sight's screen is 1440 x 1080).", new AcceptableValueRange<float>(-720f, 720f));
+        holosun.Bind(HolosunHud.OffsetY, "HUD: Offset Y", "In HUD canvas units.", new AcceptableValueRange<float>(-540f, 540f));
 
         foreach (var profile in ThermalDeviceProfiles.All)
         {

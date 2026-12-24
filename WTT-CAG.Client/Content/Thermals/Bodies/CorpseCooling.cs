@@ -1,5 +1,6 @@
 ﻿using EFT;
 using UnityEngine;
+using WTT_CAG.Client.Content.Thermals.Simulation;
 
 namespace WTT_CAG.Client.Content.Thermals.Bodies;
 
@@ -8,7 +9,9 @@ namespace WTT_CAG.Client.Content.Thermals.Bodies;
 // temperature; skin cools far faster than the core does.
 public class CorpseCooling : MonoBehaviour
 {
-    private const float AmbientCelsius = 15f;
+    // Until a thermal device has worked the raid's air temperature out (ThermalWorld.Refresh only runs
+    // while one is rendering).
+    private const float FallbackAmbientCelsius = 15f;
 
     // Time for the gap to ambient to shrink by about two thirds.
     private const float TimeConstantSeconds = 3600f;
@@ -16,15 +19,15 @@ public class CorpseCooling : MonoBehaviour
     private const float UpdateIntervalSeconds = 5f;
 
     private Player? _player;
-    private float _startCelsius;
-    private float _deathTime;
+    private float _celsius;
+    private float _lastStep;
     private float _nextUpdate;
 
     private void Awake()
     {
         _player = GetComponent<Player>();
-        _startCelsius = _player ? _player!.HealthController.Temperature.Current : 36.6f;
-        _deathTime = Time.time;
+        _celsius = _player ? _player!.HealthController.Temperature.Current : 36.6f;
+        _lastStep = Time.time;
         _nextUpdate = Time.time + UpdateIntervalSeconds;
     }
 
@@ -40,9 +43,12 @@ public class CorpseCooling : MonoBehaviour
             return;
         }
 
-        var elapsed = Time.time - _deathTime;
-        var celsius = AmbientCelsius + (_startCelsius - AmbientCelsius) * Mathf.Exp(-elapsed / TimeConstantSeconds);
+        // Stepped rather than worked out from the time of death: the air changes through the raid.
+        var ambient = ThermalWorld.Refreshed ? ThermalWorld.AirC : FallbackAmbientCelsius;
+        var elapsed = Time.time - _lastStep;
+        _lastStep = Time.time;
+        _celsius = ambient + (_celsius - ambient) * Mathf.Exp(-elapsed / TimeConstantSeconds);
 
-        _player.PlayerBody.SetTemperatureForBody(celsius);
+        _player.PlayerBody.SetTemperatureForBody(_celsius);
     }
 }

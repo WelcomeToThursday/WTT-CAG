@@ -26,6 +26,19 @@ Shader "Thermals/HeatLayer"
     sampler2D _WttOccluder;
     float _WttOccluderOn;
     float4 _WttGlass;        // x air C, y glass's own share against what it reflects
+    float4 _WttAir;          // ThermalWorld: x air C, y atmospheric extinction per metre
+
+    // Share of a surface's heat that makes it through the air to the sensor, as in ThermalScene's
+    // SCENE_HEAT, so people fade into fog and distance with the ground they stand on.
+    float AirTransmission(float3 worldPos)
+    {
+        return exp(-distance(worldPos, _WorldSpaceCameraPos) * _WttAir.y);
+    }
+
+    float ThroughAir(float celsius, float3 worldPos)
+    {
+        return lerp(_WttAir.x, celsius, AirTransmission(worldPos));
+    }
 
     float SceneEyeDepth(float4 screenPos)
     {
@@ -110,7 +123,7 @@ Shader "Thermals/HeatLayer"
             {
                 if (!Visible(i.screenPos, i.eye)) discard;
 
-                return float4(_WttHeat + _WttHeatExcess * BoreShare(i.world), 0, 0, 1);
+                return float4(ThroughAir(_WttHeat + _WttHeatExcess * BoreShare(i.world), i.world), 0, 0, 1);
             }
             ENDCG
         }
@@ -132,13 +145,14 @@ Shader "Thermals/HeatLayer"
             #pragma target 3.0
 
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
-            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float4 screenPos : TEXCOORD1; float eye : TEXCOORD2; };
+            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float4 screenPos : TEXCOORD1; float eye : TEXCOORD2; float3 world : TEXCOORD3; };
 
             v2f vert(appdata v)
             {
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = v.uv * 2.0 - 1.0;
+                o.world = mul(unity_ObjectToWorld, v.vertex).xyz;
                 o.screenPos = ComputeScreenPos(o.pos);
                 o.eye = -UnityObjectToViewPos(v.vertex).z;
                 return o;
@@ -154,7 +168,7 @@ Shader "Thermals/HeatLayer"
                 float r = length(i.uv) * lobes;
                 float coverage = 1.0 - smoothstep(0.45, 1.0, r);
 
-                return float4(_WttHeat, 0, 0, coverage);
+                return float4(ThroughAir(_WttHeat, i.world), 0, 0, coverage);
             }
             ENDCG
         }
@@ -176,13 +190,14 @@ Shader "Thermals/HeatLayer"
             #pragma target 3.0
 
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
-            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float4 screenPos : TEXCOORD1; float eye : TEXCOORD2; };
+            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float4 screenPos : TEXCOORD1; float eye : TEXCOORD2; float3 world : TEXCOORD3; };
 
             v2f vert(appdata v)
             {
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = v.uv;
+                o.world = mul(unity_ObjectToWorld, v.vertex).xyz;
                 o.screenPos = ComputeScreenPos(o.pos);
                 o.eye = -UnityObjectToViewPos(v.vertex).z;
                 return o;
@@ -203,7 +218,7 @@ Shader "Thermals/HeatLayer"
                                  Blob(i.uv, float2(0.5, 0.20), float2(0.38, 0.19)));
                 sole = max(sole, Blob(i.uv, float2(0.5, 0.44), float2(0.30, 0.16)));
 
-                return float4(_WttHeat * sole, 0, 0, 0);
+                return float4(_WttHeat * sole * AirTransmission(i.world), 0, 0, 0);
             }
             ENDCG
         }
@@ -298,7 +313,7 @@ Shader "Thermals/HeatLayer"
                 float cosine = saturate(dot(-view, n));
                 float reflectance = (1.0 - _WttGlass.y) + _WttGlass.y * pow(1.0 - cosine, 5.0);
 
-                return float4(lerp(own, reflected, reflectance), 0, 0, 1);
+                return float4(ThroughAir(lerp(own, reflected, reflectance), i.world), 0, 0, 1);
             }
             ENDCG
         }
