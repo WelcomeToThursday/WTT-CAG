@@ -13,20 +13,9 @@ using WTT_CAG.Client.Core.Thermal;
 
 namespace WTT_CAG.Client.Content.Thermals.Simulation;
 
-// Runs the thermal scene model on one camera that has a ThermalVision: the T-7 on the FPS camera,
-// the pooled optic camera (thermal scopes, Holosun) and the goggles' zone camera. Added on first use
-// by the ThermalVision takeover patches, which call Render from OnPreCull and Finish from OnPostRender.
-//
-//   BeforeForwardAlpha  the sun's shadow mask has been copied during lighting (optional);
-//                       SCENE_HEAT turns the G-buffer into degrees C in a temporary texture
-//   AfterForwardAlpha   (ahead of everything else on this event, so ahead of the goggles' auto gain
-//                       sample and ThermalVision's own buffer)
-//                       bodies, gear, barrels and blood are drawn in; the view's temperature spread
-//                       is measured and eased into a display range; the result is written to the
-//                       camera target as grey, where the game's GBuffer copy used to be
-//
-// ThermalVision's own buffer then runs unchanged: sharpening, the device's palette, noise, and the
-// stuck-frame / motion blur / glitch / pixelation effects.
+// Runs the thermal model on one ThermalVision camera (T-7, scopes, goggles). BeforeForwardAlpha: G-buffer to degrees C.
+// AfterForwardAlpha: warm objects, gain, then the grey heat image where the game's copy went, ahead of
+// ThermalVision's own buffer, which still adds the palette and effects.
 internal sealed class CagThermalCamera : MonoBehaviour
 {
     private const CameraEvent SceneEvent = CameraEvent.BeforeForwardAlpha;
@@ -61,6 +50,12 @@ internal sealed class CagThermalCamera : MonoBehaviour
     private static readonly int AgcParamsId = Shader.PropertyToID("_WttAgcParams");
     private static readonly int AgcFixedId = Shader.PropertyToID("_WttAgcFixed");
     private static readonly int SceneColorId = Shader.PropertyToID("_WttSceneColor");
+    private static readonly int[] HalvingIds =
+    [
+        Shader.PropertyToID("_WttSensor0"), Shader.PropertyToID("_WttSensor1"), Shader.PropertyToID("_WttSensor2"),
+        Shader.PropertyToID("_WttSensor3"), Shader.PropertyToID("_WttSensor4"), Shader.PropertyToID("_WttSensor5")
+    ];
+
     private static readonly int SceneColorOnId = Shader.PropertyToID("_WttSceneColorOn");
 
     private Camera? _camera;
@@ -83,6 +78,8 @@ internal sealed class CagThermalCamera : MonoBehaviour
     private bool _shadowInUse;
     private float _lastRender = -10f;
     private bool _logged;
+    private bool _goggles;    // the goggles' own sensor camera
+    private bool _holosun;    // this frame, the optic camera is showing the Holosun
 
     // The most recent camera to render with the model, for the heat probe.
     public static CagThermalCamera? Current { get; private set; }
@@ -90,10 +87,7 @@ internal sealed class CagThermalCamera : MonoBehaviour
     public Camera? Camera => _camera;
 
     // Goggles and the Holosun threshold the heat, so they keep the background low in the range.
-    public bool IsFused => gameObject.name == FusionThermalZoneCamera.CameraObjectName || IsHolosun;
-
-    // A reflex sight: you look through glass with the thermal laid over it.
-    public bool IsHolosun => GetComponent<HolosunThermalOptic>();
+    public bool IsFused => _goggles || _holosun;
 
     public string Label => $"'{gameObject.name}' ({(IsFused ? "fused display range" : "imager display range")})";
 
@@ -117,6 +111,7 @@ internal sealed class CagThermalCamera : MonoBehaviour
     private void Awake()
     {
         _camera = GetComponent<Camera>();
+        _goggles = GetComponent<FusionThermalZoneCamera>();
     }
 
     // ── Per frame ───────────────────────────────────────────────────────────
@@ -127,6 +122,9 @@ internal sealed class CagThermalCamera : MonoBehaviour
         var material = ThermalAssets.SceneMaterial;
 
         if (!material || !_camera) { return; }
+
+        // A reflex sight: you look through glass with the thermal laid over it.
+        _holosun = TryGetComponent<HolosunThermalOptic>(out _);
 
         ThermalWorld.Refresh();
         EnsureBuffers();
@@ -201,7 +199,7 @@ internal sealed class CagThermalCamera : MonoBehaviour
         if (heatMaterial)
         {
             buffer.SetRenderTarget(_heat!);
-            ThermalHeatLayer.Draw(buffer, _camera!, heatMaterial!, _heat!, _heat!.width, _heat.height);
+            ThermalHeatLayer.Draw(buffer, _camera!, heatMaterial!, _heat!, _heat!.width, _heat.height, _goggles);
         }
 
         // The view's temperature spread, then the display range eased towards it.
@@ -212,11 +210,11 @@ internal sealed class CagThermalCamera : MonoBehaviour
         var next = _flip ? _agcA! : _agcB!;
         _flip = !_flip;
 
-        var holosun = IsHolosun;
+        var holosun = _holosun;
         // Black Hot on the goggles is a picture of the whole scene, not hot things over a dark ground: it
         // gets the imager's range, with the background held off the end of it so it keeps its detail.
-        var picture = gameObject.name == FusionThermalZoneCamera.CameraObjectName && ThermalDeviceProfiles.Active is { } device && FusionThermalState.CurrentMode(device).BrightBackground;
-        var fused = IsFused && !picture;
+        var picture = _goggles && ThermalDeviceProfiles.Active is { } device && FusionThermalState.CurrentMode(device).BrightBackground;
+        var fused = IsFused && !picture && !(_holosun && HolosunThermalOptic.RenderMode == HolosunThermalOptic.FullRenderMode);
         var below = fused ? ThermalWorld.FusedSigmaBelow.Value : ThermalWorld.ImagerSigmaBelow.Value;
         var above = fused ? ThermalWorld.FusedSigmaAbove.Value : ThermalWorld.ImagerSigmaAbove.Value;
         var span = fused ? ThermalWorld.FusedMinSpan.Value : ThermalWorld.ImagerMinSpan.Value;
@@ -228,25 +226,18 @@ internal sealed class CagThermalCamera : MonoBehaviour
         buffer.SetGlobalFloat(StatsLodId, StatsLastMip);
         buffer.SetGlobalTexture(AgcPrevId, previous);
         buffer.SetGlobalVector(AgcParamsId, new Vector4(below, above, Mathf.Max(span, 1f), blend));
-        // The Holosun reads against the air temperature rather than the view: it never re-adjusts as
-        // the sight comes up or a person walks in. The span is the same in every season, so what counts
-        // as hot is always the same number of degrees over the air. (It used to run up to a fixed 36 C:
-        // in winter that stretched the range until ground at air temperature read as hot and the whole
-        // view filled with green.)
-        //   Trace, outline   starts to show about 1.5 C over the air, solid by about 3. Nothing shows when
-        //                    nothing in view is warmer than that.
-        //   Full view        20 C from 7 C under the air: enough contrast to make out a scene that is all
-        //                    within a few degrees, as on a winter night.
-        if (holosun && ThermalWorld.HolosunFixedRange.Value)
-        {
-            var full = HolosunThermalOptic.ScopeMode == HolosunThermalOptic.FullScopeMode;
+        // Highlight and outline read against the air temperature, so what counts as hot never shifts with the view. The full
+        // picture needs auto gain: most of a scene is within a few degrees and a fixed span turned it one flat shade.
+        var fullPicture = holosun && HolosunThermalOptic.RenderMode == HolosunThermalOptic.FullRenderMode;
 
-            buffer.SetGlobalVector(AgcFixedId, full ? new Vector4(1f, air - 7f, air + 13f, 0f) : new Vector4(1f, air - 2.8f, air + 22.2f, 0f));
+        if (holosun && !fullPicture && ThermalWorld.HolosunFixedRange.Value)
+        {
+            buffer.SetGlobalVector(AgcFixedId, new Vector4(1f, air - 2.8f, air + 22.2f, 0f));
             buffer.SetGlobalVector(AgcParamsId, new Vector4(below, above, Mathf.Max(span, 1f), 1f));
         }
         else
         {
-            buffer.SetGlobalVector(AgcFixedId, ThermalWorld.FixedRange.Value ? new Vector4(1f, air - 5f, air + 25f, 0f) : new Vector4(0f, 0f, 0f, picture ? 0.25f : 0f));
+            buffer.SetGlobalVector(AgcFixedId, ThermalWorld.FixedRange.Value ? new Vector4(1f, air - 5f, air + 25f, 0f) : new Vector4(0f, 0f, 0f, picture || fullPicture ? 0.25f : 0f));
         }
 
         buffer.Blit(_stats!, next, material, PassAgc);
@@ -262,7 +253,34 @@ internal sealed class CagThermalCamera : MonoBehaviour
 
         // Grey heat image where the game's thermal pass reads it.
         buffer.SetGlobalTexture(AgcId, next);
-        buffer.Blit(_heat!, BuiltinRenderTextureType.CameraTarget, material, PassEncode);
+
+        // The DRS-TH's sensor is 256 x 192; digital zoom spreads fewer of its pixels over the same screen. The
+        // picture is square and the window shows the middle 4:3 of it. Halved step by step, so every pixel of
+        // the scene counts.
+        var columns = holosun ? Mathf.RoundToInt(ThermalWorld.HolosunSensorColumns.Value / HolosunThermalOptic.Zoom) : 0;
+
+        if (columns > 0 && columns < _heat!.width)
+        {
+            RenderTargetIdentifier from = _heat;
+            var step = 0;
+
+            for (var size = _heat.width / 2; step < HalvingIds.Length - 1 && size >= columns * 2; size /= 2, step++)
+            {
+                buffer.GetTemporaryRT(HalvingIds[step], size, size, 0, FilterMode.Bilinear, RenderTextureFormat.RHalf);
+                buffer.Blit(from, HalvingIds[step]);
+                from = HalvingIds[step];
+            }
+
+            buffer.GetTemporaryRT(HalvingIds[step], columns, columns, 0, FilterMode.Bilinear, RenderTextureFormat.RHalf);
+            buffer.Blit(from, HalvingIds[step]);
+            buffer.Blit(HalvingIds[step], BuiltinRenderTextureType.CameraTarget, material, PassEncode);
+
+            for (var i = 0; i <= step; i++) { buffer.ReleaseTemporaryRT(HalvingIds[i]); }
+        }
+        else
+        {
+            buffer.Blit(_heat!, BuiltinRenderTextureType.CameraTarget, material, PassEncode);
+        }
 
         // Lit everywhere until the sun light copies a new mask in.
         if (_shadowInUse)

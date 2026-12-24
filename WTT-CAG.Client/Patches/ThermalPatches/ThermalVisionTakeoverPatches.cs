@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using SPT.Reflection.Patching;
@@ -9,16 +8,9 @@ using WTT_CAG.Client.Core;
 
 namespace WTT_CAG.Client.Patches.ThermalPatches;
 
-// Every thermal device in the game goes through ThermalVision (the T-7 on the FPS camera, thermal
-// scopes on the pooled optic camera) and so does the goggles' zone camera. In OnPreCull it:
-//
-//   1. switches every material to its fake heat colour (_ThermalVisionOn = 1) and drops shadows;
-//   2. queues a copy of that colour (GBuffer0) into the camera target before transparents;
-//   3. queues its own display passes (sharpen, palette) and the device effects after transparents.
-//
-// The postfix undoes 1 and 2 and leaves 3 alone: the scene renders normally, CagThermalCamera
-// writes this mod's temperature image where the GBuffer copy went, and the device's own display
-// runs on that. Switching Thermal Simulation off in F12 gives the game's thermal back unchanged.
+// ThermalVision.OnPreCull switches every material to a fake heat colour and copies that to the camera. The postfix
+// undoes both, so the scene renders normally and CagThermalCamera writes its temperature image there instead.
+// The device's own display passes are left alone.
 public class ThermalVisionPreCullPatch : ModulePatch
 {
     private static readonly int ThermalVisionOnId = Shader.PropertyToID("_ThermalVisionOn");
@@ -123,51 +115,13 @@ internal static class ThermalShadowCascades
     public static void RestoreIfLeft() => Restore();
 }
 
-// ThermalVision's private fields, found by type rather than by name so a renamed field in another
-// game build still resolves.
+// ThermalVision's private fields.
 internal static class ThermalVisionAccess
 {
-    private const string GBufferCopyName = "CopyGBuffer0CB";
-    private const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+    public static readonly AccessTools.FieldRef<ThermalVision, Material>? MaterialField = GameField.Ref<ThermalVision, Material>("_material");
+    private static readonly AccessTools.FieldRef<ThermalVision, CommandBuffer>? CopyField = GameField.Ref<ThermalVision, CommandBuffer>("_copyGBufferCB");
 
-    private static readonly List<FieldInfo> BufferFields = new();
-    private static readonly FieldInfo? MaterialField;
-    private static bool _warnedBuffer;
+    public static CommandBuffer? GBufferCopy(ThermalVision instance) => CopyField?.Invoke(instance);
 
-    static ThermalVisionAccess()
-    {
-        var materials = new List<FieldInfo>();
-
-        foreach (var field in typeof(ThermalVision).GetFields(Flags))
-        {
-            if (field.FieldType == typeof(CommandBuffer)) { BufferFields.Add(field); }
-            if (field.FieldType == typeof(Material)) { materials.Add(field); }
-        }
-
-        MaterialField = materials.Find(f => f.Name == "_material") ?? (materials.Count == 1 ? materials[0] : null);
-
-        CagLog.Info($"[WTT-CAG] ThermalVision takeover: {BufferFields.Count} command buffer field(s), material field {(MaterialField != null ? MaterialField.Name : "not found")}.");
-    }
-
-    // The buffer is told apart by the name ThermalVision gives it.
-    public static CommandBuffer? GBufferCopy(ThermalVision instance)
-    {
-        foreach (var field in BufferFields)
-        {
-            if (field.GetValue(instance) is CommandBuffer buffer && buffer.name == GBufferCopyName) { return buffer; }
-        }
-
-        if (!_warnedBuffer)
-        {
-            _warnedBuffer = true;
-            CagLog.Info($"[WTT-CAG] ThermalVision has no '{GBufferCopyName}' buffer in this game build. Harmless: the thermal model overwrites the copy anyway.");
-        }
-
-        return null;
-    }
-
-    public static Material? Material(ThermalVision instance)
-    {
-        return MaterialField?.GetValue(instance) as Material;
-    }
+    public static Material? Material(ThermalVision instance) => MaterialField?.Invoke(instance);
 }

@@ -13,19 +13,8 @@ using WTT_CAG.Client.Core;
 
 namespace WTT_CAG.Client.Content.Thermals;
 
-// Debug: on the Heat Probe key, logs what the thermal camera is looking at and why it reads as it does.
-// Uses the goggles' sensor when it is on, otherwise the last camera the thermal model rendered (T-7,
-// thermal scope, Holosun).
-//
-//  1. The thermal model's inputs (air, sun, sky, weather) and, once read back from the GPU, the
-//     temperatures it worked out: the display range, the spread over the view and the crosshair, in C.
-//  2. The object under the crosshair: name and shader. For a player, the temperatures the model
-//     draws them at. For reference, the game's own heat values for its material (_Temperature = min,
-//     max, factor; _HeatThermalFactor; HotObject C), which only matter with Thermal Simulation off:
-//        game brightness = clamp(max(surface red x factor, min x HeatThermalFactor), up to max)
-//  3. Every warm object (HotObject) in the sensor's view within 200 m, nearest first.
-//  4. Goggles: once the next sensor sample arrives, the heat FusionSensor measured at the crosshair,
-//     on the same scale as Hot Threshold (centre of the sensor image = the crosshair).
+// Debug: the Heat Probe key logs the thermal model's inputs, its temperatures across the view, the object under the
+// crosshair, and every warm object in view within 200 m.
 internal static class ThermalHeatProbe
 {
     private const float MaxRange = 1000f;
@@ -164,11 +153,10 @@ internal static class ThermalHeatProbe
 
             log.AppendLine($"Crosshair: '{name}' / '{hit.collider.name}' at {hit.distance:F1} m");
 
-            // Unity terrain has no Renderer: its material lives on the Terrain component. The terrain
-            // types sit in Unity modules this project doesn't reference, so they're read by name.
-            if (hit.collider.GetType().Name == "TerrainCollider")
+            // Unity terrain has no Renderer: its material lives on the Terrain component.
+            if (hit.collider.TryGetComponent<Terrain>(out var terrain))
             {
-                log.AppendLine("  " + DescribeTerrain(hit.collider.GetComponent("Terrain")));
+                log.AppendLine("  " + DescribeTerrain(terrain));
 
                 return $"terrain, {hit.distance:F0} m";
             }
@@ -288,20 +276,13 @@ internal static class ThermalHeatProbe
 
     // ── Shared ──────────────────────────────────────────────────────────────
 
-    // The terrain's material and shader, read by reflection (UnityEngine.TerrainModule isn't referenced).
-    private static string DescribeTerrain(Component? terrain)
+    private static string DescribeTerrain(Terrain terrain)
     {
-        if (!terrain) { return "Terrain: no Terrain component found"; }
-
-        const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
-        var type = terrain!.GetType();
-        var material = type.GetProperty("materialTemplate", flags)?.GetValue(terrain) as Material;
-        var data = type.GetProperty("terrainData", flags)?.GetValue(terrain);
-        var layers = data?.GetType().GetProperty("terrainLayers", flags)?.GetValue(data) as Array;
-        var layerCount = layers?.Length ?? 0;
+        var material = terrain.materialTemplate;
+        var layerCount = terrain.terrainData && terrain.terrainData.terrainLayers is { } layers ? layers.Length : 0;
 
         return material
-            ? $"Terrain '{terrain.name}': material '{material!.name}' [{material.shader.name}], {layerCount} texture layer(s)"
+            ? $"Terrain '{terrain.name}': material '{material.name}' [{material.shader.name}], {layerCount} texture layer(s)"
             : $"Terrain '{terrain.name}': no material template (Unity's built-in terrain shader), {layerCount} texture layer(s)";
     }
 

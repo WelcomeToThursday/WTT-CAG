@@ -1,11 +1,13 @@
-// WTT-CAG heat layer. Draws warm objects (bodies, worn gear, hot barrels, fresh blood) into the
-// thermal scene's temperature image, in degrees C, at temperatures ThermalHeatLayer works out.
-//
-// The temperature image has no depth buffer of its own, so each fragment is tested by hand against
-// the camera's depth texture: only the surface the camera actually sees passes, so walls still hide
-// people and the back of a body never shows through its front.
+// Draws warm objects into the temperature image in degrees C. That image has no depth buffer, so each fragment is
+// tested against the camera's depth texture.
 Shader "Thermals/HeatLayer"
 {
+    Properties
+    {
+        // Tells the plugin that HEAT_DELTA draws every footprint as one mesh (ThermalFootprints).
+        [HideInInspector] _WttPrintBatch ("Footprints as one mesh", Float) = 1
+    }
+
     CGINCLUDE
     #include "UnityCG.cginc"
 
@@ -173,8 +175,8 @@ Shader "Thermals/HeatLayer"
             ENDCG
         }
 
-        // Pass 2: a footprint, added to whatever the scene model says the ground is (_WttHeat is a
-        // difference in C here, positive or negative). A boot sole on a quad: uv.y runs heel to toe.
+        // Pass 2: every footprint in one mesh, added to whatever the scene model says the ground is. Each is a
+        // boot sole on a quad: uv.y runs heel to toe, uv.z is its difference in C, positive or negative.
         Pass
         {
             Name "HEAT_DELTA"
@@ -189,8 +191,8 @@ Shader "Thermals/HeatLayer"
             #pragma fragment frag
             #pragma target 3.0
 
-            struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
-            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float4 screenPos : TEXCOORD1; float eye : TEXCOORD2; float3 world : TEXCOORD3; };
+            struct appdata { float4 vertex : POSITION; float3 uv : TEXCOORD0; };
+            struct v2f { float4 pos : SV_POSITION; float3 uv : TEXCOORD0; float4 screenPos : TEXCOORD1; float eye : TEXCOORD2; float3 world : TEXCOORD3; };
 
             v2f vert(appdata v)
             {
@@ -214,11 +216,11 @@ Shader "Thermals/HeatLayer"
                 if (!Visible(i.screenPos, i.eye)) discard;
 
                 // Forefoot and heel, a narrow waist between.
-                float sole = max(Blob(i.uv, float2(0.5, 0.68), float2(0.46, 0.30)),
-                                 Blob(i.uv, float2(0.5, 0.20), float2(0.38, 0.19)));
-                sole = max(sole, Blob(i.uv, float2(0.5, 0.44), float2(0.30, 0.16)));
+                float sole = max(Blob(i.uv.xy, float2(0.5, 0.68), float2(0.46, 0.30)),
+                                 Blob(i.uv.xy, float2(0.5, 0.20), float2(0.38, 0.19)));
+                sole = max(sole, Blob(i.uv.xy, float2(0.5, 0.44), float2(0.30, 0.16)));
 
-                return float4(_WttHeat * sole * AirTransmission(i.world), 0, 0, 0);
+                return float4(i.uv.z * sole * AirTransmission(i.world), 0, 0, 0);
             }
             ENDCG
         }

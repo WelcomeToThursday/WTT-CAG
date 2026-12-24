@@ -4,6 +4,7 @@ using HarmonyLib;
 using SPT.Reflection.Patching;
 using UnityEngine;
 using WTT_CAG.Client.Content.HelmetAccessories;
+using WTT_CAG.Client.Content.Thermals.Fusion;
 
 namespace WTT_CAG.Client.Patches.HelmetAccessoryPatches;
 
@@ -17,8 +18,9 @@ public class SlotViewInsertItemPatch : ModulePatch
     }
 
     [PatchPostfix]
-    public static void Postfix(GameObject __1)
+    public static void Postfix(ContainerCollectionView.SlotView __instance, GameObject __1)
     {
+        ThermalWeaponHeat.ItemChanged(__instance.Bone);
         HelmetAccessoryFitter.OnInsert(__1);
     }
 }

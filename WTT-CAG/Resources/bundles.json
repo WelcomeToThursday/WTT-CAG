@@ -2886,6 +2886,14 @@
       ]
     },
     {
+      "key": "Misc/holosun_drs_nv.bundle",
+      "dependencyKeys": [
+        "assets/commonassets/physics/physicsmaterials.bundle",
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
       "key": "Misc/item_barter_l3harris_prc117g.bundle",
       "dependencyKeys": [
         "assets/commonassets/physics/physicsmaterials.bundle",
@@ -2958,6 +2966,38 @@
       "dependencyKeys": [
         "assets/commonassets/physics/physicsmaterials.bundle",
         "assets/content/items/equipment/nvg_pvs14/pvs14_textures.bundle",
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Headwear/helmets/attachments/helmet_shaw_brain_pouch.bundle",
+      "dependencyKeys": [
+        "assets/commonassets/physics/physicsmaterials.bundle",
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Headwear/helmets/attachments/helmet_pvs31a_battery_pack.bundle",
+      "dependencyKeys": [
+        "assets/commonassets/physics/physicsmaterials.bundle",
+        "cubemaps",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Headwear/helmets/attachments/helmet_helstar6_strobe.bundle",
+      "dependencyKeys": [
+        "assets/commonassets/physics/physicsmaterials.bundle",
+        "shaders"
+      ]
+    },
+    {
+      "key": "Headwear/helmets/attachments/helmet_surefire_m300v.bundle",
+      "dependencyKeys": [
+        "assets/commonassets/physics/physicsmaterials.bundle",
+        "assets/standard assets/effects/lightcookies/textures/flashlightcookie.bundle",
         "cubemaps",
         "shaders"
       ]

@@ -31,7 +31,7 @@ public class ThermalConfigSection : IConfigSection
 
     public static ConfigEntry<bool>? DisableThermalOverlays;
 
-    // Only with Borkel's NVGs and its external API; null otherwise.
+    // Null in release builds and without Borkel's external API; null counts as on.
     public static ConfigEntry<bool>? FusedDisplayThroughBorkel;
 
     // Light of the tube image that passes the fused goggles' beam combiner. Release value fixed
@@ -64,12 +64,17 @@ public class ThermalConfigSection : IConfigSection
 
     public void Init(ConfigFile cfg)
     {
-        // Release F12: these, plus the mode and zoom keys (KeyboardConfigSection), all in one section.
+        // Release F12: these three, plus the keys (KeyboardConfigSection). Everything else uses its built-in value.
         var release = new SectionBinder(cfg, ConfigSections.Thermal);
 
         DisableThermalOverlays = release.Entry("Disable Thermal Overlays", false, "Turn off the thermal overlay and HUD on the fusion night vision goggles, leaving plain night vision.");
         ThermalWorld.Enabled = release.Entry("Thermal Simulation", true, "Every thermal device (T-7, thermal scopes, Holosun, the goggles) shows temperatures worked out by this mod: sun and shade, sky, weather, distance, bodies, gear, hot barrels and blood. Off: the game's own thermal image.");
         ThermalWorld.SunShadows = release.Entry("Thermal Sun Shadows", true, "Shaded ground and walls read cooler than sunlit ones. Costs a shadow render on each thermal camera (the goggles' sensor, the T-7, thermal scopes).");
+
+        ThermalDeviceProfiles.Init();
+
+        if (!TuningEnabled) { return; }
+
         ThermalWorld.ShadowDistance = release.Entry("Thermal Shadow Distance", 80f, "Metres. How far the thermal sun shadows reach. Shorter is cheaper.", new AcceptableValueRange<float>(20f, 300f));
         ThermalWorld.ShadowCascades = release.Entry("Thermal Shadow Cascades", 2, "1, 2 or 4. How many slices the thermal sun shadows are drawn in; each slice redraws the shadow-casting scene. Fewer is cheaper and softer. Never more than your own shadow setting; your normal view keeps its own.", new AcceptableValueList<int>(1, 2, 4));
 
@@ -83,11 +88,7 @@ public class ThermalConfigSection : IConfigSection
             release.Bind(EcotiProjection.Brightness, "ECOTI Brightness", "How brightly the ECOTI clip-on shines its picture into the tube. The tube amplifies it with the scene, so it looks bolder on dark nights.", new AcceptableValueRange<float>(0.01f, 0.4f));
         }
 
-        release.Bind(HolosunHud.Enabled, "Holosun HUD", "Show the Holosun's mode, zoom and battery on its screen in the thermal modes.");
-
-        ThermalDeviceProfiles.Init();
-
-        if (!TuningEnabled) { return; }
+        release.Bind(HolosunHud.Enabled, "Holosun HUD", "Show the zoom and battery on the Holosun DRS-TH's and DRS-NV's screens.");
 
         if (BorkelNvg.Api)
         {
@@ -97,6 +98,14 @@ public class ThermalConfigSection : IConfigSection
 
         var general = new SectionBinder(cfg, ConfigSections.DebugGeneral);
         const string note = " Takes effect the next time the goggles go on.";
+
+        general.Bind(AimView.OtherEyeLight, "Other Eye While Aiming", "Brightness of the other eye's dim thermal while aiming, against not aiming. 1 = no change.", new AcceptableValueRange<float>(0f, 1f));
+        general.Bind(AimView.SlideInstead, "Slide Goggle When Aiming", "Slide the goggle view over the gun instead of bringing the gun over to one eye. Off: none of it runs.");
+
+        foreach (var side in AimView.Sides)
+        {
+            general.Bind(side.Shift, $"Aim Side: {side.Name}", "Where the sights come up while aiming with this goggle down, in screen heights right of the middle (negative: left).", new AcceptableValueRange<float>(-0.4f, 0.4f));
+        }
 
         general.Bind(CompassNorthOffset, "HUD Compass North Offset", "Degrees added to the HUD compass heading. Adjust until it agrees with the in-game compass.", new AcceptableValueRange<float>(-180f, 180f));
         general.Bind(CompositeMode, "Composite Mode", "Where the goggle overlay is drawn. 2 (default) draws after upscaling when the game upscales.", new AcceptableValueRange<int>(0, 2), advanced: true);
@@ -171,6 +180,11 @@ public class ThermalConfigSection : IConfigSection
         holosun.Bind(OutlineIntensity, "Outline Intensity", "", new AcceptableValueRange<float>(0f, 5f));
         holosun.Bind(OutlineWidth, "Outline Width", "", new AcceptableValueRange<float>(0.001f, 0.02f));
 
+        holosun.Bind(ThermalWorld.HolosunSensorColumns, "Sensor Resolution", "Columns of the DRS-TH's sensor. The real one is 256 x 192. 0 = as sharp as the scope is rendered.", new AcceptableValueRange<int>(0, 1024));
+        holosun.Bind(HolosunNightVision.MaxGain, "NV: Max Gain", "DRS-NV: stops the sensor can brighten the scene by.", new AcceptableValueRange<float>(0f, 8f));
+        holosun.Bind(HolosunNightVision.Noise, "NV: Noise", "DRS-NV: scales the sensor's noise.", new AcceptableValueRange<float>(0f, 4f));
+        holosun.Bind(HolosunNightVision.TargetBrightness, "NV: Target Brightness", "DRS-NV: how bright the sensor tries to make the picture.", new AcceptableValueRange<float>(0.02f, 0.5f));
+        holosun.Bind(HolosunNightVision.DisplayBrightness, "NV: Display Brightness", "DRS-NV: the screen in the sight.", new AcceptableValueRange<float>(0.1f, 2f));
         holosun.Bind(HolosunHud.Opacity, "HUD: Opacity", "", new AcceptableValueRange<float>(0f, 1f));
         holosun.Bind(HolosunHud.Scale, "HUD: Scale", "Scales the whole HUD about its centre.", new AcceptableValueRange<float>(0.25f, 2f));
         holosun.Bind(HolosunHud.OffsetX, "HUD: Offset X", "In HUD canvas units (the sight's screen is 1440 x 1080).", new AcceptableValueRange<float>(-720f, 720f));

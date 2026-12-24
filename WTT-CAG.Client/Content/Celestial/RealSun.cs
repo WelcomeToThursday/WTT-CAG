@@ -7,21 +7,9 @@ using WTT_CAG.Client.Core.Thermal;
 
 namespace WTT_CAG.Client.Content.Celestial;
 
-// The sun's real path for the season. The game's sky (TOD_Sky) already works the sun out
-// astronomically, from a date, a latitude and the clock, but the date it is given doesn't follow the
-// game's seasons, so the sun runs a summer path all year: 33 degrees up at a quarter to ten in winter,
-// where the real winter sun at 60 N has barely risen.
-//
-// While TOD_Sky.UpdateCelestials runs (RealSunPatch), the sky is lent:
-//   - a date in the current season: the game's own date if it is already in the season's months,
-//     otherwise the middle of the season (winter 15 Jan, early spring 25 Mar, spring 1 May,
-//     summer 1 Jul, autumn 1 Oct, late autumn 15 Nov);
-//   - Tarkov's real latitude, about 59.7 N (the Gulf of Finland coast west of St Petersburg).
-// Both are given back straight after, so nothing else in the game sees them. The clock, the longitude
-// and the time zone are left alone, so the sun still peaks when the game's clock says it does.
-//
-// Highest the sun gets at 59.7 N: about 9 degrees in mid-January, 30 at the equinoxes, 54 at midsummer.
-// Winter days are short: about six and a half hours of sun in mid-January, centred on the sky's noon.
+// Puts the sun on its real path for the season. The game's sky dates run a summer sun all year, so while
+// TOD_Sky.UpdateCelestials runs (RealSunPatch) it is lent a date in the current season and Tarkov's real
+// latitude, and gets its own back straight after. The clock is left alone.
 public static class RealSun
 {
     public static readonly ThermalSetting<bool> Enabled = new() { Default = true };
@@ -30,6 +18,9 @@ public static class RealSun
     // True when the sky is being given the season's path this raid.
     public static bool Active => Enabled.Value && _applied;
     private static bool _applied;
+
+    private static (ESeasonStatus, int, int)? _dateFor;
+    private static (int Month, int Day) _date;
 
     private static GameWorld? _loggedWorld;
 
@@ -59,7 +50,14 @@ public static class RealSun
         lent.Month = cycle.Month;
         lent.Day = cycle.Day;
 
-        var (month, day) = DateFor(season.Value, cycle.Month, cycle.Day);
+        // The same answer until the season or the game's date changes.
+        if (_dateFor != (season.Value, cycle.Month, cycle.Day))
+        {
+            _dateFor = (season.Value, cycle.Month, cycle.Day);
+            _date = DateFor(season.Value, cycle.Month, cycle.Day);
+        }
+
+        var (month, day) = _date;
 
         sky.World.Latitude = Mathf.Clamp(Latitude.Value, -89f, 89f);
         cycle.Month = month;

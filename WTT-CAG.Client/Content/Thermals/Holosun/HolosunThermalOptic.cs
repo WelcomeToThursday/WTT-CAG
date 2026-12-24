@@ -1,4 +1,5 @@
-﻿using Comfort.Common;
+﻿using System.Globalization;
+using Comfort.Common;
 using EFT;
 using UnityEngine;
 using WTT_CAG.Client.Core.Thermal;
@@ -7,14 +8,18 @@ using WTT_CAG.Client.Patches.ThermalVisionPatches;
 
 namespace WTT_CAG.Client.Content.Thermals.Holosun;
 
-// Lives on the pooled optic camera while the Holosun is the aimed sight.
+// On the optic camera while the DRS-TH is aimed. Modes: highlight, thermal, outline, thermal 3x, thermal 5x, red dot.
+// Zoom is always the full picture, because the view through the glass can't zoom.
 public class HolosunThermalOptic : MonoBehaviour
 {
     public const string TemplateId = "b0b2840b9daf26136be3884c";
 
     private const string OpticCameraName = "BaseOpticCamera";
-    public const int FullScopeMode = 1;
-    private const int RedDotScopeMode = 3;
+    public const int FullRenderMode = 1;
+    private const int RedDotRenderMode = 3;
+
+    // Per scope mode: how it is drawn (ThermalTraceOverlay's _RenderMode), and the zoom.
+    private static readonly (int RenderMode, float Zoom)[] Modes = [(0, 1f), (1, 1f), (2, 1f), (1, 3f), (1, 5f), (RedDotRenderMode, 1f)];
 
     private ThermalVision? _thermalVision;
     private Material? _material;
@@ -31,6 +36,23 @@ public class HolosunThermalOptic : MonoBehaviour
     }
 
     public static int ScopeMode => Singleton<GameWorld>.Instance?.MainPlayer?.ProceduralWeaponAnimation?.CurrentAimingMod?.SelectedScopeMode ?? 0;
+
+    public static int RenderMode => Mode.RenderMode;
+
+    // 1 unless the sight is up and zoomed in.
+    public static float Zoom => IsAimed ? Mode.Zoom : 1f;
+
+    public static string ZoomLabel => Zoom.ToString("0", CultureInfo.InvariantCulture) + "X";
+
+    private static (int RenderMode, float Zoom) Mode
+    {
+        get
+        {
+            var mode = ScopeMode;
+
+            return Modes[mode >= 0 && mode < Modes.Length ? mode : Modes.Length - 1];
+        }
+    }
 
     public static bool TryAttach(ThermalVision instance)
     {
@@ -68,7 +90,7 @@ public class HolosunThermalOptic : MonoBehaviour
     {
         if (!_thermalVision) { return; }
 
-        var redDot = ScopeMode == RedDotScopeMode;
+        var redDot = RenderMode == RedDotRenderMode;
 
         if (redDot == _thermalSuppressed) { return; }
 
@@ -80,7 +102,7 @@ public class HolosunThermalOptic : MonoBehaviour
 
     private void OnDestroy()
     {
-        HolosunHud.Hide();
+        HolosunHud.Thermal.Hide();
 
         if (_thermalVision)
         {

@@ -51,22 +51,8 @@ public class FusionThermalZoneCamera : MonoBehaviour
     private static readonly int ZoneNoiseIntensityID = Shader.PropertyToID("_ZoneNoiseIntensity");
     private static readonly int ZoneDepthFadeID = Shader.PropertyToID("_ZoneDepthFade");
 
-    // ── Automatic gain control ──────────────────────────────────────────────
-    // A real thermal imager stretches the scene's own temperature range across its display.
-    //
-    // WHAT is metered: the scalar heat the display pass consumes - the thermal model's grey heat image
-    // (or, with Thermal Simulation off, the game's GBuffer copy) - before AGC, palette, contours and
-    // the temporal effects.
-    //
-    // WHEN: the heat image is in the camera target at the start of AfterForwardAlpha (the thermal
-    // model's buffer goes first on that event), then ThermalVision's own buffer overwrites it with the
-    // displayed image. The sample buffer therefore sits AHEAD of ThermalVision's buffer on
-    // AfterForwardAlpha and behind the model's. Sampling after ThermalVision metered the display
-    // output and fed AGC back into itself.
-    //
-    // HOW OFTEN: only while Auto Gain is on, at most AgcUpdateInterval apart, one readback in flight.
-    // Bounds start neutral (0..1, identical to AGC off) and ramp; empty or stale samples keep the last
-    // bounds; a profile change or re-entry reseeds.
+    // Automatic gain. Meters the heat image before palette and effects, so its sample buffer has to sit ahead of
+    // ThermalVision's on AfterForwardAlpha; after it, the gain would feed on its own output.
     private const int AgcWidth = 128;
     private const float AgcLowPercentile = 0.02f;
     private const float AgcEmptyLevel = 1e-3f;       // sky and clear colour: no heat data, not "cold"
@@ -274,12 +260,12 @@ public class FusionThermalZoneCamera : MonoBehaviour
         _thermalVision.BlackFlashGoingToOn = _hostThermal!.BlackFlashGoingToOn;
         _thermalVision.BlackFlashGoingToOff = _hostThermal.BlackFlashGoingToOff;
 
-        CloneUtility("ThermalVisionUtilities");
+        _thermalVision.ThermalVisionUtilities = _hostThermal.ThermalVisionUtilities;
         UseGameBlackHotRamp();
-        CloneUtility("StuckFpsUtilities");
-        CloneUtility("MotionBlurUtilities");
-        CloneUtility("GlitchUtilities");
-        CloneUtility("PixelationUtilities");
+        _thermalVision.StuckFpsUtilities = _hostThermal.StuckFpsUtilities;
+        _thermalVision.MotionBlurUtilities = _hostThermal.MotionBlurUtilities;
+        _thermalVision.GlitchUtilities = _hostThermal.GlitchUtilities;
+        _thermalVision.PixelationUtilities = _hostThermal.PixelationUtilities;
 
         // No mask here; the host masks the final image. Never call StartSwitch on this instance.
         _thermalVision.TextureMask = null;
@@ -585,7 +571,7 @@ public class FusionThermalZoneCamera : MonoBehaviour
         }
     }
 
-    // ThermalVisionUtilities is a plain class, so CloneUtility shares the FPS camera's instance. Give the
+    // ThermalVisionUtilities is a plain class, and Build hands over the FPS camera's own instance. Give the
     // zone its own copy (same palettes and coefficients) and pin it to BlackHot: the T-7's palette, which
     // FusionSensor inverts to read heat the way the T-7 does. The host's palette is left alone.
     private void UseGameBlackHotRamp()
@@ -634,32 +620,6 @@ public class FusionThermalZoneCamera : MonoBehaviour
         CagLog.Info(_gameRampReady
             ? "[WTT-CAG] Zone sensor uses the game's BlackHot palette for its heat curve."
             : "[WTT-CAG] The FPS camera has no BlackHot palette texture - game heat curve off, using raw brightness.");
-    }
-
-    private void CloneUtility(string fieldName)
-    {
-        try
-        {
-            var field = typeof(ThermalVision).GetField(fieldName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            if (field == null)
-            {
-                return;
-            }
-
-            var source = field.GetValue(_hostThermal);
-            if (source == null)
-            {
-                return;
-            }
-
-            var copy = source is UnityEngine.Object unityObject ? Instantiate(unityObject) : source;
-
-            field.SetValue(_thermalVision, copy);
-        }
-        catch (Exception e)
-        {
-            Plugin.logger!.LogWarning($"[WTT-CAG] Could not copy {fieldName}: {e.GetType().Name}");
-        }
     }
 
     private void ApplyCullingMask()
@@ -761,11 +721,8 @@ public class FusionThermalZoneCamera : MonoBehaviour
             _agcMaterial.SetFloat(ZoneDepthFadeID, distanceFade);
         }
 
-        // Neutral bounds equal AGC off, so this can be on from the first frame and ramp.
-        // With the thermal model on, the image arrives already ranged: auto gain is "on" with neutral
-        // bounds, which leaves Heat Gain out of what is drawn. Applying it too clipped everything more
-        // than a few degrees over the background to flat white in White Hot. Heat Gain still decides
-        // what is hot enough to outline.
+        // Neutral bounds equal auto gain off. The thermal model's image arrives already ranged, so Heat Gain on top would
+        // clip it to white; it only decides what is hot enough to outline.
         var ranged = ThermalWorld.Active;
         var autoGain = ranged || (OwnAutoGain && _agcMaterial);
 

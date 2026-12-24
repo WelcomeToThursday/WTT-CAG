@@ -6,6 +6,7 @@ using SPT.Reflection.Patching;
 using UnityEngine;
 using WTT_CAG.Client.Content.Thermals;
 using WTT_CAG.Client.Content.Thermals.Fusion;
+using WTT_CAG.Client.Content.Thermals.Holosun;
 using WTT_CAG.Client.Core.Thermal;
 namespace WTT_CAG.Client.Patches.NightVisionPatches;
 
@@ -72,8 +73,12 @@ public class OnPreCullPatch : ModulePatch
     [PatchPostfix]
     public static void Postfix(NightVision __instance)
     {
-        // Only the head camera ever gets a controller.
-        if (!OnHostCamera(__instance)) { return; }
+        // Only the head camera ever gets a controller; on the optic camera it may be the Holosun DRS-NV.
+        if (!OnHostCamera(__instance))
+        {
+            HolosunNightVision.Render(__instance);
+            return;
+        }
 
         if (__instance.TryGetComponent<FusionThermalController>(out var controller) && controller.Overlay)
         {

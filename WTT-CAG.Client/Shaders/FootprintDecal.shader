@@ -1,12 +1,6 @@
-// WTT-CAG footprints (Content/Ground/FootprintDecals.cs). A screen-space decal: each print is a box
-// laid on the ground (x across the boot, y the ground's normal, z heel to toe), drawn instanced into
-// the G-buffer after the game's snow and before lighting. Inside the box the ground is read back from
-// the depth buffer; where it lies on the sole, the albedo is darkened and the normal bent into a
-// depression (with a raised rim in snow), so the scene's own lighting shades it.
-//
-// Per print (_Print):  x surface (0 snow, 1 leaves, 2 soil), y how much is left (0-1),
-//                      z softness (0 crisp tread - 1 worn smooth), w side (+1 right, -1 left)
-//            (_Print2): x depth (m), y wet (0-1: thawing snow, damp leaves, mud)
+// Footprints as screen-space decals, drawn into the G-buffer after snow and before lighting.
+// _Print:  x surface (0 snow, 1 leaves, 2 soil), y amount left, z softness, w side (+1 right, -1 left)
+// _Print2: x depth (m), y wet
 
 Shader "Hidden/WTT-CAG/FootprintDecal"
 {

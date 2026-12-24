@@ -1,43 +1,6 @@
-// FusionNVG.shader
-// Fusion goggle overlay — thermal zone, tube character, and device faceplate.
-//
-// THIS SHADER DOES NOT DO NIGHT VISION, AND DOES NOT READ THE SCREEN.
-// It is drawn by FusionOverlayCamera as an alpha-blended full-screen pass AFTER
-// the host camera has finished, upscale included. BSG's own NightVision material
-// produces the tube image underneath and is never touched; everything here is
-// additive on top of it, and anywhere alpha is 0 the vanilla image shows through
-// byte for byte.
-//
-// LAYER ORDER, bottom to top:
-//   1. Thermal zone   — the second camera's render, masked to up to four circles
-//                       or to one rectangle, with an optional heat key so cold
-//                       areas stay transparent.
-//   2. Device overlay — the HUD, or a static bezel/reticle texture. Topmost:
-//                       hardware occludes.
-//
-// Layer 2 draws even when the thermal channel is off; a HUD does not vanish
-// because the thermal is disabled.
-//
-// Layer 1 also holds an optional faint right-eye cue (SkeetIR on the right
-// PVS-14), drawn under the main zone, which has precedence where they overlap.
-//
-// With a FusionSensor zone camera (_ThermalCoverageMode 1 or 2), heat and contour
-// coverage are recovered from the sensor's RGB: mode 1 inverts the known palette
-// (lerp(cold, hot, heat)), mode 2 reads line strength against the hot colour.
-// Alpha is NOT used: the game's sensor effects and image effects that run after
-// the sensor's pass 0 do not keep it. Brightness is applied here, not in the sensor.
-//
-// FUSION_GOGGLE_INJECT is separate: the ECOTI's picture as plain light (one channel), which CAG hands to
-// Borkel's renderer to add to a tube's input. He cuts it to the display's circle and amplifies it.
-//
-// Two passes run the same program:
-//   FUSION_GOGGLE_OVERLAY - alpha-blended over the finished frame (the path described above).
-//   FUSION_GOGGLE_DISPLAY - written straight (colour + coverage, no blending) into a render
-//     texture that CAG hands to Borkel's Realistic NVGs as a rear-projection display, which he
-//     combines after his tube, inside his own effect. Used only when his external API is there.
-//
-// Nothing is sampled from the screen, so aspect cannot come from
-// _MainTex_TexelSize — it is passed in as _ZoneAspect from C#.
+// Goggle overlay: thermal zone, then the HUD or bezel on top. Never reads the screen, so the tube image underneath is
+// untouched. Coverage comes from the sensor's RGB because the game's effects don't keep alpha.
+// FUSION_GOGGLE_OVERLAY blends over the frame; _DISPLAY and _INJECT write textures for Borkel's renderer.
 
 Shader "Thermals/FusionNVG"
 {
@@ -390,11 +353,7 @@ Shader "Thermals/FusionNVG"
                 // the tubes reads as a bug, so the mask gates everything.
                 zone *= tube;
 
-                // ── Right-eye cue, drawn first; the left zone has precedence ──
-                // Same sensor render, sampled at registered 1x so it stays on the
-                // world whatever the left zoom. No background in any mode: only
-                // contour coverage (mode 2) or keyed hot pixels (mode 1), in the
-                // selected palette's own polarity.
+                // The other eye: the same sensor render at 1x, much dimmer, drawn first so the main zone wins where they overlap.
                 [branch]
                 if (_RightCueEnabled > 0.5 && _ThermalCoverageMode > 0.5)
                 {
@@ -404,7 +363,8 @@ Shader "Thermals/FusionNVG"
                     [branch]
                     if (cue > 0.001)
                     {
-                        float2 cueUv = 0.5 + (screenUv - 0.5) * _RightCueUvScale;
+                        // Unshifted: this eye looks at the scene, so its picture stays on it when the goggle slides.
+                        float2 cueUv = 0.5 + (i.uv - 0.5) * _RightCueUvScale;
                         cue *= SensorUvFade(cueUv);
 
                         if (_ZoneDebugFill > 0.5)
@@ -423,8 +383,8 @@ Shader "Thermals/FusionNVG"
                             }
                             else
                             {
-                                cueCol = s.rgb * _SensorIntensity;
-                                cueA   = HeatKey(s.rgb);
+                                cueCol = s.rgb * min(_SensorIntensity, 1.0);
+                                cueA   = (_HeatKeyOnly > 0.5) ? lerp(_HeatKeyBackground, 1.0, HeatKey(s.rgb)) : 1.0;
                             }
 
                             Over(col, a, cueCol, cue * cueA * _RightCueOpacity);

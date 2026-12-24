@@ -1,5 +1,6 @@
 using System.Reflection;
 using EFT;
+using CommonAssets.Scripts.Audio;
 using HarmonyLib;
 using SPT.Reflection.Patching;
 using WTT_CAG.Client.Content.Ground;
@@ -37,12 +38,10 @@ public class SprintStepSoundPatch : ModulePatch
         return AccessTools.Method(typeof(Player), nameof(Player.DefaultPlay));
     }
 
-    // DefaultPlay(bank, volume, EAudioMovementState): the state is read by name from the third
-    // argument, so this doesn't depend on which namespace the enum lives in.
     [PatchPostfix]
-    public static void Postfix(Player __instance, object[] __args)
+    public static void Postfix(Player __instance, EAudioMovementState movementState)
     {
-        if (__args is not { Length: >= 3 } || __args[2]?.ToString() != "Sprint") { return; }
+        if (movementState != EAudioMovementState.Sprint) { return; }
 
         try
         {

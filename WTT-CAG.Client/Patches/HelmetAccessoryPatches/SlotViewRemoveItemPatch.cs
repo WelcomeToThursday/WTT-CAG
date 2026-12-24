@@ -2,6 +2,7 @@ using System.Reflection;
 using HarmonyLib;
 using SPT.Reflection.Patching;
 using WTT_CAG.Client.Content.HelmetAccessories;
+using WTT_CAG.Client.Content.Thermals.Fusion;
 
 namespace WTT_CAG.Client.Patches.HelmetAccessoryPatches;
 
@@ -17,6 +18,7 @@ public class SlotViewRemoveItemPatch : ModulePatch
     [PatchPrefix]
     public static void Prefix(ContainerCollectionView.SlotView __instance)
     {
+        ThermalWeaponHeat.ItemChanged(__instance.Bone);
         HelmetAccessoryFitter.OnRemove(__instance);
     }
 }

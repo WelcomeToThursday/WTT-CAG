@@ -10,30 +10,27 @@ using WTT_CAG.Client.Core.Thermal;
 
 namespace WTT_CAG.Client.Content.Goggles;
 
-// Neck strain from what hangs off the front of your helmet. A goggle isn't heavy, but it sits well ahead
-// of the neck, which has to hold it up the whole time it is down:
-//
-//   load (newton metres) = 9.81 x the sum of each item's weight x how far ahead of the neck it sits
-//
-// so an ECOTI on the end of a tube costs more than its weight says, and flipping the goggle up brings it
-// back over the head. A counterweight on the back of the helmet will be the same sum with a negative
-// distance: give it a lever in Lever() and it takes load off.
-//
-//   Look speed  drops with the load the moment the goggle is down: the neck has to start and stop that
-//               weight, a hand's width in front of it, on every turn. Less with it flipped up.
-//   Strain 0-1 builds while the goggle is down, faster the bigger the load, and fades with it up or off.
-//   From 0.3    the head turns more slowly still, down to another quarter less at 1.
-//   At 0.5      a message says your neck is getting sore.
-//   From 0.8    the game's own head pain, until it is back under 0.6. Painkillers work on it as usual.
-//
-// What is on the head is read again only when your gear can have changed (InventoryWatch). The strain is
-// one small sum a second.
+// Neck load (Nm) = 9.81 x the sum of weight x distance ahead of the neck; a rear battery pack counts the other way.
+// What pulls on the front of the helmet slows looking a little; a counterweight cancels that. Strain builds while the
+// goggle is down: slower still from 0.3, a warning at 0.5, the game's head pain from 0.8 until it is back under 0.6.
 internal static class NeckStrain
 {
     private const float Gravity = 9.81f;
 
     // Metres ahead of the neck's pivot.
     private const float GoggleDownLever = 0.19f;
+    // Goggles that sit closer to the face than a straight tube does.
+    private static readonly Dictionary<string, float> CloseLevers = new()
+    {
+        ["6b2593ad6b2ffc768a547048"] = 0.11f,   // PVS-21: folded optics, under 8 cm deep
+    };
+
+    // Real weight where the game's is well off, kg.
+    private static readonly Dictionary<string, float> RealWeights = new()
+    {
+        ["57235b6f24597759bf5a30f1"] = 0.36f,   // PVS-14
+    };
+
     private const float TubeAccessoryLever = 0.25f;
     private const float MountLever = 0.13f;
 
@@ -41,6 +38,28 @@ internal static class NeckStrain
     private const float GoggleUpLever = 0.09f;
     private const float MountUpLever = 0.09f;
     private const float HelmetLever = 0.02f;
+
+    // On the back of the helmet, behind the neck's pivot.
+    private const float RearPackLever = -0.14f;
+
+    // Goggles whose batteries sit in a pack on the back of the helmet, and the pack's share of their weight
+    // (the item weighs both together). Estimates.
+    private static readonly Dictionary<string, float> RearPacks = new()
+    {
+        ["5c0558060db834001b735271"] = 0.22f,   // GPNVG-18
+        ["6aece3759b55c16086112d9e"] = 0.22f,   // F-PANO
+        ["67506ca81f18589016006aa6"] = 0.35f,   // PNV-57E: a steel battery box
+    };
+
+    // Of those, the ones whose pack balances the goggle and its mount: they turn like a bare helmet.
+    private static readonly HashSet<string> Balanced = ["5c0558060db834001b735271", "6aece3759b55c16086112d9e"];
+
+    // Counterweights for the back of the helmet. One balances the goggle and its mount, as a battery pack does.
+    private static readonly HashSet<string> Counterweights =
+    [
+        "6b2f1a7c94d3e05b68c2a917", // Shaw Concepts BRAIN pouch, with weights
+        "6b2ff1a3c05d7e4b92681fa5"  // PVS-31A battery pack
+    ];
 
     // A load the neck holds without tiring, and one that takes FullMinutes to reach full strain (about a
     // GPNVG-18 on its mount, on a helmet).
@@ -53,12 +72,15 @@ internal static class NeckStrain
     private const float RecoverMinutesUp = 8f;
     private const float RecoverMinutesOff = 5f;
 
-    // Look speed lost per newton metre over the free load, and the least that is left.
-    private const float SlowdownPerLoad = 0.22f;
-    private const float SlowestByLoad = 0.4f;
+    // Look speed lost per newton metre on the front of the helmet (the helmet itself doesn't count), what is free,
+    // and the least that is left. A balanced helmet has less to spare: the counterweight has to be turned too.
+    private const float SlowdownPerPull = 0.14f;
+    private const float FreePull = 0.87f;
+    private const float FreePullBalanced = 0.3f;
+    private const float SlowestByPull = 0.75f;
 
     private const float SlowFrom = 0.3f;
-    private const float SlowestTurn = 0.75f;
+    private const float SlowestTurn = 0.9f;
     private const float SoreAt = 0.5f;
     private const float PainAt = 0.8f;
     private const float PainUntil = 0.6f;
@@ -75,6 +97,8 @@ internal static class NeckStrain
     private static TogglableComponent? _hinge;
     private static float _load;
     private static float _loadUp;
+    private static float _slowdown;     // share of look speed lost, goggle down
+    private static float _slowdownUp;
     private static int _readAt = -1;
     private static float _nextStep;
     private static float _lastStep;
@@ -127,14 +151,12 @@ internal static class NeckStrain
 
     private static float LoadFactor()
     {
-        if (_hinge == null) { return 1f; }
-
-        return LoadFactor(_hinge.On ? _load : _loadUp);
+        return _hinge == null ? 1f : Mathf.Max(1f - (_hinge.On ? _slowdown : _slowdownUp) * LookSlowdown.Value, SlowestByPull);
     }
 
-    private static float LoadFactor(float load)
+    private static float Slowdown(float pull, bool balanced)
     {
-        return Mathf.Max(1f - Mathf.Max(load - FreeLoad, 0f) * SlowdownPerLoad * LookSlowdown.Value, SlowestByLoad);
+        return Mathf.Max(pull * Gravity - (balanced ? FreePullBalanced : FreePull), 0f) * SlowdownPerPull;
     }
 
     private static float BuildRate(float load)
@@ -147,7 +169,7 @@ internal static class NeckStrain
         _player = player;
         _readAt = -1;
         _hinge = null;
-        _load = _loadUp = 0f;
+        _load = _loadUp = _slowdown = _slowdownUp = 0f;
         _strain = 0f;
         _sore = _aching = false;
         TurnFactor = 1f;
@@ -158,7 +180,7 @@ internal static class NeckStrain
     private static void ReadGear(Player player)
     {
         _hinge = null;
-        _load = _loadUp = 0f;
+        _load = _loadUp = _slowdown = _slowdownUp = 0f;
 
         var helmet = player.Equipment?.GetSlot(EquipmentSlot.Headwear)?.ContainedItem;
 
@@ -191,22 +213,56 @@ internal static class NeckStrain
 
         var moment = 0f;
         var momentUp = 0f;
+        var pull = 0f;
+        var pullUp = 0f;
+        var balanced = Balanced.Contains(goggle.StringTemplateId);
+
+        foreach (var item in helmet.GetAllItems()) { balanced |= Counterweights.Contains(item.StringTemplateId); }
 
         foreach (var item in helmet.GetAllItems())
         {
-            moment += item.Template.Weight * Lever(item, goggle, onGoggle, mounts);
-            momentUp += item.Template.Weight * (onGoggle.Contains(item) ? GoggleUpLever : mounts.Contains(item) ? MountUpLever : HelmetLever);
+            var weight = RealWeights.TryGetValue(item.StringTemplateId, out var real) ? real : item.Template.Weight;
+
+            if (Counterweights.Contains(item.StringTemplateId))
+            {
+                moment += weight * RearPackLever;
+                momentUp += weight * RearPackLever;
+                continue;
+            }
+
+            var ownPack = 0f;
+
+            if (item == goggle && RearPacks.TryGetValue(item.StringTemplateId, out var share))
+            {
+                ownPack = weight * share * RearPackLever;
+                weight *= 1f - share;
+            }
+
+            var down = weight * Lever(item, goggle, onGoggle, mounts) + ownPack;
+            var up = weight * (onGoggle.Contains(item) ? GoggleUpLever : mounts.Contains(item) ? MountUpLever : HelmetLever) + ownPack;
+
+            moment += down;
+            momentUp += up;
+
+            // The helmet and what is on it turn at the game's own speed, and so does what a pack balances.
+            if (!onGoggle.Contains(item) && !mounts.Contains(item)) { continue; }
+            if (balanced && (item == goggle || mounts.Contains(item))) { continue; }
+
+            pull += down;
+            pullUp += up;
         }
 
         _load = moment * Gravity;
         _loadUp = momentUp * Gravity;
+        _slowdown = Slowdown(pull, balanced);
+        _slowdownUp = Slowdown(pullUp, balanced);
 
-        CagLog.Info($"[WTT-CAG] Neck load with the goggle down: {_load:F2} N m, full strain in about {FullMinutes / Mathf.Max(BuildRate(_load) * Speed.Value, 0.01f):F0} min. Look speed {LoadFactor(_load):P0} down, {LoadFactor(_loadUp):P0} up.");
+        CagLog.Info($"[WTT-CAG] Neck load with the goggle down: {_load:F2} N m, full strain in about {FullMinutes / Mathf.Max(BuildRate(_load) * Speed.Value, 0.01f):F0} min. Look speed {1f - _slowdown:P0} down, {1f - _slowdownUp:P0} up{(balanced ? " (counterweighted)" : "")}.");
     }
 
     private static float Lever(Item item, Item goggle, HashSet<Item> onGoggle, HashSet<Item> mounts)
     {
-        if (item == goggle) { return GoggleDownLever; }
+        if (item == goggle) { return CloseLevers.TryGetValue(item.StringTemplateId, out var close) ? close : GoggleDownLever; }
         if (onGoggle.Contains(item)) { return TubeAccessoryLever; }
 
         return mounts.Contains(item) ? MountLever : HelmetLever;

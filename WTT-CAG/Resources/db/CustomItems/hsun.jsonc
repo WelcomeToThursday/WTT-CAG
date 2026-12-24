@@ -12,17 +12,27 @@
           },
           "CanRequireOnRagfair": false,
           "CanSellOnRagfair": false,
-          "ModesCount": [
-            4
+          "AimSensitivity": [
+            [
+              0.65,
+              0.65,
+              0.65,
+              0.65,
+              0.65,
+              0.65
+            ]
           ],
-          "Zooms":[
+          "ModesCount": [
+            6
+          ],
+          "Zooms": [
             [
               1,
               1,
               1,
+              1,
+              1,
               1
-              
-
             ]
           ]
         },
@@ -35,6 +45,75 @@
         },
         "fleaPriceRoubles": 1045000,
         "handbookPriceRoubles": 1042500,
+        "addtoBots": false,
+        "addtoSpecialSlots": false,
+        "addtoModSlots": true,
+        "modSlot": [
+          "mod_scope",
+          "mod_scope_000"
+        ],
+        "addtoStaticLootContainers": true,
+        "staticLootContainers": [
+               {
+            "containerName": "LOOTCONTAINER_WOODEN_CRATE",
+            "probability": 150
+          },
+          {
+          "containerName": "LOOTCONTAINER_WEAPON_BOX_4X4",
+          "probability": 250
+          }
+        ],
+        "addtoSecureFilters": false,
+        "addtoTraders": false,
+        "traders": {
+
+        }
+      },
+
+    // Holosun DRS-NV: the DRS-TH's housing with a digital night vision camera (HolosunNightVision.cs)
+    "6b2de41c7a90f35bd8c6e215": {
+        "itemTplToClone": "5d1b5e94d7ad1a2b865a96b0",
+        "parentId": "55818aeb4bdc2ddc698b456a",
+        "handbookParentId": "5b5f749986f774094242f199",
+        "overrideProperties": {
+          "ExaminedByDefault": true,
+          "Prefab": {
+            "path": "Misc/holosun_drs_nv.bundle",
+            "rcid": ""
+          },
+          "CanRequireOnRagfair": false,
+          "CanSellOnRagfair": false,
+          "AimSensitivity": [
+            [
+              0.65,
+              0.65,
+              0.65,
+              0.65,
+              0.65
+            ]
+          ],
+          "ModesCount": [
+            5
+          ],
+          "Zooms": [
+            [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          ]
+        },
+        "locales": {
+          "en": {
+            "name": "Holosun DRS-NV Night Vision Sight",
+            "shortName": "DRS-NV",
+            "description": "The DRS-NV combines a high-performance LED red dot sight with a digital night vision camera. Its 1920x1080 sensor is shown on a 1024x768 display over the view through the window, with 2x, 4x and 8x digital zoom.\nOn very dark nights the camera needs infrared light from a laser or an illuminator."
+          }
+        },
+        "fleaPriceRoubles": 585000,
+        "handbookPriceRoubles": 582500,
         "addtoBots": false,
         "addtoSpecialSlots": false,
         "addtoModSlots": true,

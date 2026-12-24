@@ -28,7 +28,8 @@ public class FusionThermalController : MonoBehaviour
     // composite is drawn there instead.
     public static bool PostUpscaleActive { get; private set; }
 
-    private string? _lastPathLog;
+    private int _loggedRenderWidth = -1;
+    private bool _loggedPostUpscale;
 
     private bool GameIsUpscaling(out int renderWidth)
     {
@@ -43,13 +44,15 @@ public class FusionThermalController : MonoBehaviour
 
         PostUpscaleActive = ThermalConfigSection.CompositeMode.Value == PostUpscaleCompositeMode && upscaling;
 
+        if (renderWidth == _loggedRenderWidth && PostUpscaleActive == _loggedPostUpscale) { return; }
+
+        _loggedRenderWidth = renderWidth;
+        _loggedPostUpscale = PostUpscaleActive;
+
         var line = PostUpscaleActive
             ? $"Composite path: overlay camera - the game renders at {renderWidth} of {Screen.width} px and upscales."
             : $"Composite path: FPS camera - the game renders at {renderWidth} of {Screen.width} px, no upscaling.";
 
-        if (line == _lastPathLog) { return; }
-
-        _lastPathLog = line;
         CagLog.Info($"[WTT-CAG] {line}");
     }
 

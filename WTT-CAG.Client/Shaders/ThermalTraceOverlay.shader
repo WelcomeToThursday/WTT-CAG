@@ -1,14 +1,5 @@
-// ThermalTraceOverlay.shader
-// Weapon optic thermal — three switchable modes via _RENDERMODE keyword:
-//   _RENDERMODE_TRACE   — see-through trace: cold transparent, hot = thermal colour
-//   _RENDERMODE_FULL    — full thermal fill: entire view thermal palette mapped
-//   _RENDERMODE_OUTLINE — Sobel edge outlines on hot objects, cold transparent
-//
-// Pass 0: Main render (EFT: Blit(tmp, rt, material, 0))
-// Pass 1: Unused passthrough
-// Pass 2: Pre-pass copy (EFT: Blit(rt, tmp, material, 2))
-// Pass 3: Auto gain sample (goggle zone camera only): faded heat into a small
-//         texture the C# side reads back to find the scene's heat range
+// Weapon optic thermal. _RenderMode: 0 trace (see-through), 1 full picture, 2 outline, 3 clear.
+// Passes: 0 main, 1 unused, 2 copy, 3 auto gain sample. EFT hard-codes 0 and 2.
 
 Shader "Thermals/ThermalTraceOverlay"
 {
@@ -66,12 +57,7 @@ Shader "Thermals/ThermalTraceOverlay"
 
     SubShader
     {
-        // ── Pass 0: Main render ───────────────────────────────────────────────
-        // EFT's OnPreCull runs a ping-pong: scene→temp, pass2(temp→screen),
-        // pass0(screen→temp), then plain copy temp→screen. Each Blit OVERWRITES
-        // its target, so pass 0 must output the complete opaque image. Blend is
-        // OFF — any alpha blending here composites against stale buffer contents
-        // (the cause of the white-hot bleed-through). We write final RGB directly.
+        // Each of EFT's blits overwrites its target, so this pass has to output the finished opaque image: no blending.
         Pass
         {
             Name "TRACE_MAIN"
@@ -110,11 +96,7 @@ Shader "Thermals/ThermalTraceOverlay"
             float       _HeatGain;
             float       _HeatFloor;
             float       _DebugHeat;
-            // Render mode as a float uniform instead of shader keywords.
-            // Keywords were being stripped from the AssetBundle (only FULL
-            // survived), causing TRACE/OUTLINE to fall back to a default variant.
-            // A float uniform can't be stripped, so all modes always work.
-            //   0 = TRACE, 1 = FULL, 2 = OUTLINE, 3 = CLEAR
+            // A uniform, not keywords: keyword variants were stripped from the bundle.
             float       _RenderMode;
             float       _ZoneSensorFx;
             sampler2D   _ZoneNoiseTex;
@@ -164,12 +146,7 @@ Shader "Thermals/ThermalTraceOverlay"
                 return o;
             }
 
-            // Raw heat from _MainTex luminance. The diagnostic proved the thermal
-            // data lives directly in _MainTex luminance (hot = bright). EFT's
-            // _MinimumTemperatureValue is calibrated for EFT's own internal
-            // luminance scaling and is far too large to subtract from raw 0-1
-            // luminance — doing so drove heat to zero everywhere (black screen).
-            // So we use luminance directly, with a small adjustable floor.
+            // Heat is _MainTex's luminance. EFT's _MinimumTemperatureValue is scaled for its own shader and would zero it.
             float SampleHeatRaw(float2 uv)
             {
                 float lum = Luminance(tex2D(_MainTex, uv).rgb) * DistanceFade(uv);
@@ -223,11 +200,8 @@ Shader "Thermals/ThermalTraceOverlay"
                                   _TraceThreshold + _TraceSoftness, h);
             }
 
-            // Sobel over the hot mask. Returns the edge strength and the
-            // hottest RAW heat among the 9 taps (for line brightness).
-            // Tap spacing never drops below one texel: below that the taps
-            // sample almost the same bilinear value and the gradient vanishes,
-            // which is what left thin settings with faint, broken outlines.
+            // Sobel over the hot mask: edge strength, and the hottest raw heat of the 9 taps for line brightness.
+            // Taps stay at least a texel apart, or the gradient vanishes.
             void HotMaskEdge(float2 uv, out float edge, out float peakRaw)
             {
                 float2 t = _MainTex_TexelSize.xy * max(_OutlineWidth * 200.0, 1.0);
@@ -278,11 +252,7 @@ Shader "Thermals/ThermalTraceOverlay"
                 // Runtime branch on _RenderMode float (0=TRACE,1=FULL,2=OUTLINE,3=CLEAR)
                 int mode = (int)round(_RenderMode);
 
-                // ═══ DEBUG: visualize heat — RAW in red, GAINED in green ══════
-                // Shows both heat samples side by side so we can see which one
-                // has usable contrast. Red channel = SampleHeatRaw, green =
-                // SampleHeat (gained). If red is black but green is bright, the
-                // masks must use the gained sample.
+                // Debug: raw heat in red, gained heat in green.
                 if (_DebugHeat > 0.5)
                 {
                     float raw    = SampleHeatRaw(i.uv);
@@ -301,32 +271,19 @@ Shader "Thermals/ThermalTraceOverlay"
                 // ═══ FULL: entire view mapped to thermal palette ══════════════
                 if (mode == 1)
                 {
-                    // With the thermal model the image is already on the display range: Heat Gain on top
-                    // would clip everything a little warm to solid colour. It still decides what is hot
-                    // enough to trace or outline.
+                    // The thermal model's image is already on the display range, so no Heat Gain or Heat Floor here. The curve makes equal
+                    // temperature steps look equal: this buffer is linear light.
                     if (_WttSceneColorOn > 0.5)
-                        thermalColor = HeatColor(saturate(pow(SampleHeatRaw(i.uv), _HeatPower)));
+                    {
+                        float level = saturate(Luminance(tex2D(_MainTex, i.uv).rgb));
+                        return float4(ApplyNoise(HeatColor(pow(level, 2.2)).rgb, i.uv), 1.0);
+                    }
 
                     return float4(ApplyNoise(thermalColor.rgb * _TraceIntensity, i.uv), 1.0);
                 }
 
-                // ═══ OUTLINE (mode 2): hot-coloured silhouettes on black ══════
-                // Edges come from the HOT MASK, not from raw luminance, so only
-                // the border between "hot" and "not hot" gets a line: cool
-                // objects with their own luminance detail (walls, foliage) don't
-                // draw edges, and both sides of a hot silhouette are caught, so
-                // a body is outlined all the way round.
-                //
-                // Brightness follows the hottest raw heat around the pixel
-                // (before Heat Gain, which saturates early), so a person draws a
-                // brighter line than a sun-warmed wall that just clears the
-                // threshold.
-                //
-                // Everything that isn't an edge is black. FusionNVG's Heat Only
-                // key then drops it and the night vision shows through. The old
-                // version passed the scene colour through here, which is what
-                // flooded the goggles with the colour world once Heat Floor or
-                // Heat Power pushed the hot mask to zero.
+                // Outline: edges of the hot mask, so cool objects draw none. Brightness follows raw heat, so a person outshines a
+                // sun-warmed wall. Everything else is black, which FusionNVG drops.
                 if (mode == 2)
                 {
                     float outline, peakRaw;
@@ -344,11 +301,7 @@ Shader "Thermals/ThermalTraceOverlay"
                     return float4(edgeLine, 1.0);
                 }
 
-                // ═══ TRACE (mode 0): solid green on hot, SEE-THROUGH elsewhere ═══
-                // Cold areas show the scene (_MainTex) for a see-through view;
-                // hot objects get filled solid green. This is what makes TRACE
-                // DISTINCT from FULL — FULL paints cold areas dark green, TRACE
-                // leaves them as the see-through scene.
+                // Trace: hot objects filled, everything else is the see-through scene.
                 {
                     float heatVal   = SampleHeat(i.uv);
                     float traceMask = smoothstep(

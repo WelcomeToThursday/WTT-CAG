@@ -6,12 +6,8 @@ using WTT_CAG.Client.Core.HelmetAccessories;
 
 namespace WTT_CAG.Client.Content.HelmetAccessories;
 
-// Lives on a fitted accessory root (the GameObject a ContainerCollectionView.SlotView inserted).
-// Holds the stock local pose captured right after the game placed it, so a pose is always applied
-// from that base and never stacks. No Update: it only does work when told to.
-//
-// Pooled roots keep this component across pool trips. Every insert releases it first, and its
-// Generation changes on every capture, so a reused root can never be mistaken for the old one.
+// Holds a fitted accessory's stock pose, so a saved pose is always applied from it and never stacks. Pooled roots
+// keep this component; Generation changes on every capture, so a reused root isn't mistaken for the old one.
 [DisallowMultipleComponent]
 public sealed class FittedAccessory : MonoBehaviour
 {

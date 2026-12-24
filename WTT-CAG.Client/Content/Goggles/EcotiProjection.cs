@@ -9,22 +9,9 @@ using WTT_CAG.Client.Core.Thermal;
 
 namespace WTT_CAG.Client.Content.Goggles;
 
-// Safran ECOTI: a clip-on thermal in front of one objective. It sees the scene with its own sensor, just
-// above the objective, and shines the picture into that objective as a collimated 30 degree circle. To
-// the tube it is simply more light, so the picture:
-//
-//   - shows in the tube's own phosphor colour, with its grain and bloom;
-//   - rides on the tube's automatic gain: bold on a dark night, washed out in a lit room;
-//   - can only add light, never darken: Black Hot lifts the whole circle and leaves people darker in it;
-//   - covers the middle 30 of the tube's 40 degrees, in the tube it is mounted on and no other;
-//   - lines up with the world at a distance and shifts a little up close, because its sensor sits beside
-//     the objective rather than in it.
-//
-// All of that is Borkel's renderer's doing: CAG hands him the picture as light into that tube
-// (SetInjectionTexture / SetLensInjection in his external API). Without the API there is no ECOTI picture.
-//
-// The picture comes from the goggles' thermal camera (FusionThermalZoneCamera), run for the ECOTI by its
-// own device profile, or by the SkeetIR's when an ECOTI is on that goggle's PVS-14.
+// Safran ECOTI: a clip-on thermal whose picture is shone into one objective as a 30 degree circle. To the tube
+// it is just more light, so it takes the tube's colour, grain and gain, and can only add light. Drawn by
+// Borkel's renderer (external API); without the API there is no picture.
 internal static class EcotiProjection
 {
     private const string InjectPassName = "FUSION_GOGGLE_INJECT";
@@ -136,7 +123,7 @@ internal static class EcotiProjection
         _buffer.Blit(Texture2D.blackTexture, _texture!, material, pass);
 
         BorkelNvg.SetInjectionTexture(renderer!, Owner, _texture!);
-        LogOnce($"projecting into the tube(s), {RadiusFraction:P0} of the tube's radius, sensor FOV at least {NeededFov:F0}");
+        LogOnce("projecting into the tube(s)");
     }
 
     // The HUD (the EcotiHud prefab) is part of the ECOTI's display, so it goes into the tube as light with the

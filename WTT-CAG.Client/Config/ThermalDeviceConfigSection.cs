@@ -108,11 +108,11 @@ public class ThermalDeviceConfigSection(ThermalDeviceProfile profile) : IConfigS
         s.Bind(profile.OverlayTint, "HUD: Overlay Tint", profile.ProjectsIntoTube ? "Not used: the ECOTI's HUD is light into the tube, so it takes the tube's phosphor colour." : "Multiplied into the HUD (or overlay texture).");
         s.Bind(profile.OverlayTexture, "HUD: Overlay Texture", "A bundle texture drawn over the view when the goggle has no HUD prefab. Empty for none.", advanced: true);
 
-        // ── Right-eye cue ──
+        // ── The other eye ──
         if (!profile.RightCueEnabled.Default) { return; }
 
         s.Bind(profile.RightCueEnabled, "Right Cue: Enabled", "Faint thermal in the other eye's tube.");
-        s.Bind(profile.RightCueOpacityRatio, "Right Cue: Opacity Ratio", "Fraction of Zone: Opacity. 0.05-0.12 is the starting range.", new AcceptableValueRange<float>(0f, 0.5f));
+        s.Bind(profile.RightCueOpacityRatio, "Right Cue: Opacity Ratio", "How bright the other eye's thermal is, as a fraction of Zone: Opacity.", new AcceptableValueRange<float>(0f, 0.5f));
         s.Bind(profile.RightCueRectWidth, "Right Cue: Width", "In HUD canvas units.", new AcceptableValueRange<float>(50f, 4000f));
         s.Bind(profile.RightCueRectHeight, "Right Cue: Height", "In HUD canvas units.", new AcceptableValueRange<float>(50f, 1080f));
         s.Bind(profile.RightCueRectOffsetX, "Right Cue: Offset X", "From screen centre, in HUD canvas units.", new AcceptableValueRange<float>(-1500f, 1500f));

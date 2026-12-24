@@ -9,6 +9,8 @@ using WTT_CAG.Client.Content.Thermals.Fusion;
 using WTT_CAG.Client.Content.Thermals.Holosun;
 using WTT_CAG.Client.Core.Thermal;
 using WTT_CAG.Client.Core;
+using WTT_CAG.Client.Patches.ThermalPatches;
+
 namespace WTT_CAG.Client.Patches.ThermalVisionPatches;
 
 public class SetMaterialPropertiesPatch : ModulePatch
@@ -22,43 +24,7 @@ public class SetMaterialPropertiesPatch : ModulePatch
     private static readonly Dictionary<ThermalVision, Material> _originalMaterials = [];
     private static readonly Dictionary<ThermalVision, Func<ThermalVision, bool>> _opticValidators = [];
     private static readonly HashSet<ThermalVision> _cachedInstances = [];
-    private static readonly FieldInfo? _materialField = FindMaterialField();
-
-    private static FieldInfo? FindMaterialField()
-    {
-        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-
-        foreach (var fieldName in new[] { "_material", "material_0" })
-        {
-            var named = typeof(ThermalVision).GetField(fieldName, flags);
-
-            if (named != null && named.FieldType == typeof(Material))
-            {
-                CagLog.Info($"[WTT-CAG] ThermalVision material field: {named.Name}");
-                return named;
-            }
-        }
-
-        var candidates = new List<FieldInfo>();
-        var allFields = new List<string>();
-
-        foreach (var field in typeof(ThermalVision).GetFields(flags))
-        {
-            allFields.Add($"{field.FieldType.Name} {field.Name}");
-
-            if (field.FieldType == typeof(Material)) { candidates.Add(field); }
-        }
-
-        if (candidates.Count == 1)
-        {
-            CagLog.Info($"[WTT-CAG] ThermalVision material field: {candidates[0].Name}");
-            return candidates[0];
-        }
-
-        Plugin.logger!.LogError($"[WTT-CAG] Could not identify ThermalVision's material field ({candidates.Count} candidates). Thermal materials will not apply. Fields: {string.Join(", ", allFields)}");
-
-        return null;
-    }
+    private static readonly AccessTools.FieldRef<ThermalVision, Material>? _materialField = ThermalVisionAccess.MaterialField;
 
     public static bool Register(ThermalVision instance, Material material, EThermalDeviceType type, Func<ThermalVision, bool>? isCurrentOptic = null)
     {
@@ -74,7 +40,7 @@ public class SetMaterialPropertiesPatch : ModulePatch
             return false;
         }
 
-        if (!_originalMaterials.ContainsKey(instance) && _materialField.GetValue(instance) is Material original)
+        if (!_originalMaterials.ContainsKey(instance) && _materialField(instance) is { } original)
         {
             _originalMaterials.Add(instance, original);
         }
@@ -99,7 +65,7 @@ public class SetMaterialPropertiesPatch : ModulePatch
 
         if (_originalMaterials.TryGetValue(instance, out var original) && instance && _materialField != null)
         {
-            _materialField.SetValue(instance, original);
+            _materialField(instance) = original;
         }
 
         _originalMaterials.Remove(instance);
@@ -123,7 +89,7 @@ public class SetMaterialPropertiesPatch : ModulePatch
         }
 
         if (device.DeviceType == EThermalDeviceType.FUSION_THERMAL_ZONE
-            && __instance.gameObject.name != FusionThermalZoneCamera.CameraObjectName)
+            && !__instance.TryGetComponent<FusionThermalZoneCamera>(out _))
         {
             Unregister(__instance);
             return;
@@ -143,7 +109,7 @@ public class SetMaterialPropertiesPatch : ModulePatch
             return;
         }
 
-        _materialField.SetValue(__instance, device.MaterialInstance);
+        _materialField(__instance) = device.MaterialInstance;
 
         switch (device.DeviceType)
         {
@@ -152,8 +118,8 @@ public class SetMaterialPropertiesPatch : ModulePatch
                 __instance.IsPixelated = false;
                 __instance.IsMotionBlurred = false;
 
-                ThermalMaterialProperties.ApplyOptic(device.MaterialInstance, HolosunThermalOptic.ScopeMode);
-                HolosunHud.Apply(device.MaterialInstance);
+                ThermalMaterialProperties.ApplyOptic(device.MaterialInstance, HolosunThermalOptic.RenderMode);
+                HolosunHud.Thermal.Apply(device.MaterialInstance);
                 break;
 
             case EThermalDeviceType.FUSION_THERMAL_ZONE:

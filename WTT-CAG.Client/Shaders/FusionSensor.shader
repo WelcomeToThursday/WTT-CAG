@@ -1,28 +1,6 @@
-// FusionSensor.shader
-// Goggle thermal SENSOR — what the goggles' zone camera ThermalVision renders with. The Holosun optic
-// keeps ThermalTraceOverlay; nothing here is shared with it, so goggle contour/AGC work cannot change
-// the optic's look.
-//
-// EFT's ThermalVision hard-codes the pass indices, so the ORDER here is fixed:
-//   Pass 0  SENSOR_DISPLAY_0     — EFT: Blit(rt, tmp, material, 0). Palette (mode 1) or contour (mode 2).
-//   Pass 1  PASSTHROUGH_1        — unused by EFT, kept so indices line up.
-//   Pass 2  SENSOR_PREPROCESS_2  — EFT: Blit(tmp, rt, material, 2). The game's unsharp mask.
-//   Pass 3  AGC_SAMPLE_3         — not EFT. Scalar heat for the auto-gain readback.
-// C# checks every name sits at its index before using this shader.
-//
-// OUTPUT CONTRACT (read by FusionNVG through _ThermalCoverageMode):
-//   mode 1 (White Hot / Black Hot): rgb = lerp(cold, hot, heat) - the palette WITHOUT Brightness,
-//                                   so FusionNVG can invert it back to heat.
-//   mode 2 (Outline / Edge Detect): rgb = hot colour x line strength x coverage, black elsewhere.
-//   FusionNVG applies Brightness (_TraceIntensity) itself.
-//
-// Everything the compositor needs is in RGB. Alpha is also written (heat / coverage) but NOT relied
-// on: the game's frame hold, motion blur, glitch and the camera's image effects run after pass 0 on
-// the same texture and do not keep it.
-//
-// QUALIFYING vs DISPLAY heat. Whether a pixel is "hot enough to outline" uses heat WITHOUT auto gain,
-// so an AGC swing in a cool scene can never create an edge. AGC and the gain curve only change how
-// bright an already-qualified line, or the mode 1 palette, is drawn.
+// Goggle thermal sensor. EFT hard-codes pass indices, so the order is fixed: 0 display, 1 unused, 2 sharpen,
+// 3 auto gain sample. Output is RGB without Brightness, which FusionNVG applies after reading heat back from it.
+// What counts as hot is decided before auto gain, so a gain swing can't create an edge.
 
 Shader "Thermals/FusionSensor"
 {

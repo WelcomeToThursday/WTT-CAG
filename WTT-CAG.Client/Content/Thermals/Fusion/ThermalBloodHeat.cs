@@ -8,15 +8,8 @@ using WTT_CAG.Client.Core.Thermal;
 
 namespace WTT_CAG.Client.Content.Thermals.Fusion;
 
-// Fresh blood for the thermal model. The game draws blood by colour (dark red), which says nothing
-// about its temperature. Here each blood mark is recorded when the game makes it and drawn into the
-// temperature image (HeatLayer pass 1, degrees C) as a splat that cools to the air temperature, the
-// way a thin film of blood does.
-//
-//   Splatter  blood thrown onto walls and floors behind a target (Effects.EmitBloodOnEnvironment)
-//   Drips     blood under a bleeding player (Effects.EmitBleeding)
-//   Wounds    a flesh hit on a player (EffectsCommutator.PlayHitEffect, material Body). Follows the
-//             hit bone and stays at the player's own body temperature, so it cools with a corpse.
+// Fresh blood: each mark is recorded as the game makes it and drawn as a warm splat that cools to the air.
+// Wounds follow the hit bone and stay at the player's own body temperature.
 internal static class ThermalBloodHeat
 {
     private const float FreshBloodC = 36f;   // a little under core: it cools in flight

@@ -11,17 +11,8 @@ using WTT_CAG.Client.Core.HelmetAccessories;
 
 namespace WTT_CAG.Client.Content.HelmetAccessories;
 
-// Applies saved poses to helmet accessories. One fitting routine, run only on FINISHED models:
-//
-//   FitBodyModel        - PlayerBody.SlotView.CreateAndParent, headwear only: the helmet model is
-//                         complete and on a body. Local headwear rebuilds through here on every
-//                         Item.ChildrenChanged. Icons and dropped helmets never reach it: they stay stock.
-//   FitObservedHeadwear - after ObservedPlayerEquipmentViewController.ApplyChangeModOnItemCommand,
-//                         which changes a mod on an existing body model without rebuilding it.
-//   FitPreviewModel     - WeaponPreview.PositionGameObject: the finished inspect-window model.
-//
-// Every apply is from the stock pose captured on the root (FittedAccessory), so running more than
-// one entry point on the same root gives the same result instead of stacking.
+// Applies saved poses to finished models only: a helmet on a body, another player's changed mod, the inspect
+// window and inventory icons. Always from the captured stock pose, so applying twice gives the same result.
 public static class HelmetAccessoryFitter
 {
     public const string HeadwearSlotId = "Headwear";
@@ -48,6 +39,58 @@ public static class HelmetAccessoryFitter
         if (!AccessoryPoseStore.AnyForHelmet(helmet.StringTemplateId)) { return; }
 
         FitModel(model!, helmet, false);
+    }
+
+    // An icon's model is built from a copy of the item, so the helmet is found from the model's own slots.
+    public static void FitIconModel(GameObject? model)
+    {
+        if (!model || !model!.TryGetComponent<AssetPoolObject>(out var pooled) || pooled.ContainerCollectionView == null) { return; }
+
+        foreach (var container in pooled.ContainerCollectionView.ContainerBones.Keys)
+        {
+            var top = container.ParentItem;
+
+            for (var guard = 0; guard < 16 && top?.CurrentAddress?.Container is Slot slot && slot.ParentItem is { } parent; guard++) { top = parent; }
+
+            if (top != null && AccessoryPoseStore.AnyForHelmet(top.StringTemplateId)) { FitModel(model, top, false); }
+
+            return;
+        }
+    }
+
+    // Changes when a saved position that shows on this helmet does. 0 for everything else. The same in every session:
+    // icons are cached on disk under it.
+    public static int IconHash(Item? helmet)
+    {
+        if (helmet == null || !AccessoryPoseStore.AnyForHelmet(helmet.StringTemplateId)) { return 0; }
+
+        var hash = 0;
+
+        foreach (var item in helmet.GetAllItems())
+        {
+            if (item == helmet || !AccessoryPoseStore.AnyForAccessory(item.StringTemplateId)) { continue; }
+
+            var key = DeriveKey(item, helmet);
+
+            if (key != null && AccessoryPoseStore.TryGet(key, out var pose)) { hash ^= Stable(key.Canonical, pose); }
+        }
+
+        return hash;
+    }
+
+    private static int Stable(string text, AccessoryPose pose)
+    {
+        unchecked
+        {
+            var hash = (int)2166136261;
+
+            foreach (var c in text) { hash = (hash ^ c) * 16777619; }
+
+            for (var i = 0; i < 3; i++) { hash = (hash ^ Mathf.RoundToInt(pose.PositionDelta[i] * 10000f)) * 16777619; }
+            for (var i = 0; i < 4; i++) { hash = (hash ^ Mathf.RoundToInt(pose.RotationDelta[i] * 10000f)) * 16777619; }
+
+            return hash;
+        }
     }
 
     // Postfix of SlotView.InsertItem. The game has just placed the root at its stock pose. A pooled

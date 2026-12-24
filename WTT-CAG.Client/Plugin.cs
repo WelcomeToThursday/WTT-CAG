@@ -13,6 +13,7 @@ using WTT_CAG.Client.Content.Goggles;
 using WTT_CAG.Client.Content.Ground;
 using WTT_CAG.Client.Core.Compat;
 using WTT_CAG.Client.Content.Thermals.Fusion;
+using WTT_CAG.Client.Content.Thermals.Holosun;
 using WTT_CAG.Client.Content.Thermals.Simulation;
 using WTT_CAG.Client.Core;
 using WTT_CAG.Client.Core.HelmetAccessories;
@@ -92,12 +93,17 @@ public class Plugin : BaseUnityPlugin
             EnablePatch(new ThermalVisionPostRenderPatch());
             EnablePatch(new ThermalVisionDisablePatch());
             EnablePatch(new HolosunAimFovPatch());
+            EnablePatch(new PlayerBodySetSkinPatch());
+            EnablePatch(new BodyGearOnPatch());
+            EnablePatch(new BodyGearOffPatch());
+            EnablePatch(new HotObjectAwakePatch());
         }
 
         // The sun's seasonal path needs nothing from the bundle.
         EnablePatch(new RealSunPatch());
 
         EnablePatch(new NeckStrainTurnPatch());
+        EnablePatch(new AimGunSidePatch());
         EnablePatch(new InventoryScreenClosePatch());
 
         // Clothing icons: vanilla's renderer jams for the session if the clothing screen closes mid-batch.
@@ -114,11 +120,19 @@ public class Plugin : BaseUnityPlugin
         AccessoryPoseStore.Changed += HelmetAccessoryFitter.OnPoseChanged;
 
         // Fitting: every build.
+        EnablePatch(new HelmetSlotBonePatch());
         EnablePatch(new SlotViewInsertItemPatch());
         EnablePatch(new SlotViewRemoveItemPatch());
         EnablePatch(new PlayerBodyCreateAndParentPatch());
         EnablePatch(new ObservedModChangePatch());
         EnablePatch(new WeaponPreviewPositionPatch());
+        EnablePatch(new HelmetIconPosePatch());
+        EnablePatch(new HelmetIconHashPatch());
+
+        // The strobe on a helmet.
+        EnablePatch(new HelmetStrobeUpdatePatch());
+        EnablePatch(new HelmetStrobeOwnViewPatch());
+        EnablePatch(new HelmetStrobeSwitchPatch());
 
         // Editing: debug builds only (BuildFlags.HelmetAccessoryEditing).
         if (!BuildFlags.HelmetAccessoryEditing) { return; }
@@ -140,11 +154,15 @@ public class Plugin : BaseUnityPlugin
         if (BorkelNvg.Available && Bundle) { TubeOptics.Tick(); }
         if (BorkelNvg.Available) { GoggleGeometry.Tick(); }
 
+        AimView.Tick();
         NeckStrain.Tick();
+        HolosunNightVision.Tick();
         Footprints.Tick();
 
         if (KeyboardConfigSection.ThermalModeKey?.Value.IsDown() == true) { FusionThermalState.CycleMode(); }
         if (KeyboardConfigSection.ThermalZoomKey?.Value.IsDown() == true) { FusionThermalState.CycleZoom(); }
+        if (KeyboardConfigSection.StrobeKey?.Value.IsDown() == true) { HelmetStrobe.Switch(false); }
+        if (KeyboardConfigSection.StrobeModeKey?.Value.IsDown() == true) { HelmetStrobe.Switch(true); }
         // Null unless the debug build bound it.
         if (KeyboardConfigSection.HeatProbeKey?.Value.IsDown() == true) { ThermalHeatProbe.Probe(); }
         // Null unless BuildFlags.HelmetAccessoryEditing bound it.

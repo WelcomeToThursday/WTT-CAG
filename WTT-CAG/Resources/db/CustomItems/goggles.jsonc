@@ -423,7 +423,7 @@
       "en": {
         "name": "L3Harris AN/PSQ-42 hybrid night vision goggles",
         "shortName": "AN/PSQ-42",
-        "description": "The AN/PSQ-42 is an advanced binocular night vision system developed by L3Harris for the United States Army. Combines Gen. III unfilmed green phosphor image intensification with thermal imaging, allowing the operator to detect targets in darkness and adverse visibility conditions. Features integrated display technology and wireless connectivity for enhanced battlefield awareness."
+        "description": "The AN/PSQ-42 is an advanced binocular night vision system developed by L3Harris for the United States Army. Combines Gen. III white phosphor image intensification with thermal imaging, allowing the operator to detect targets in darkness and adverse visibility conditions. Features integrated display technology and wireless connectivity for enhanced battlefield awareness."
       }
     },
     "addtoInventorySlots": [],

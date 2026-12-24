@@ -1,6 +1,7 @@
 using BSG.CameraEffects;
 using UnityEngine;
 using WTT_CAG.Client.Config;
+using WTT_CAG.Client.Content.Goggles;
 using WTT_CAG.Client.Content.Thermals.Fusion;
 using WTT_CAG.Client.Core.Thermal;
 using WTT_CAG.Client.Core;
@@ -96,6 +97,7 @@ public static class ThermalMaterialProperties
 
     private static readonly Vector4[] ZoneBuffer = new Vector4[ThermalDeviceProfile.MaxZones];
 
+    private static ThermalDeviceProfile? _lastTubeClipProfile;
     private static string? _lastTubeClipState;
     private static string? _lastScaleReport;
     private static float _nextScaleReport;
@@ -253,17 +255,17 @@ public static class ThermalMaterialProperties
         material.SetColor(OverlayTint, profile.OverlayTint.Value);
 
         material.SetVector(ScreenUvScale, new Vector4(1f, 1f, 0f, 0f));
-        material.SetVector(ScreenUvOffset, Vector4.zero);
+        // The display moves with the goggle view when it slides (AimView).
+        material.SetVector(ScreenUvOffset, new Vector4(-AimView.Slide / Mathf.Max(aspect, 0.01f), 0f, 0f, 0f));
     }
 
     private static void LogTubeClip(ThermalDeviceProfile profile, string state)
     {
-        var line = $"{profile.Name}: tube clip {state}";
+        if (profile == _lastTubeClipProfile && state == _lastTubeClipState) { return; }
 
-        if (line == _lastTubeClipState) { return; }
-
-        _lastTubeClipState = line;
-        CagLog.Info($"[WTT-CAG] {line}");
+        _lastTubeClipProfile = profile;
+        _lastTubeClipState = state;
+        CagLog.Info($"[WTT-CAG] {profile.Name}: tube clip {state}");
     }
 
     // Coverage channel and the right-eye cue. Both need FusionSensor in the zone camera and a FusionNVG
@@ -308,7 +310,7 @@ public static class ThermalMaterialProperties
 
         material.SetVector(RightCueRect, HudRectangle(profile.RightCueRectWidth.Value, profile.RightCueRectHeight.Value, profile.RightCueRectOffsetX.Value, profile.RightCueRectOffsetY.Value, profile.RightCueRectInset.Value, aspect));
         material.SetFloat(RightCueSoftness, profile.RightCueSoftness.Value);
-        material.SetFloat(RightCueOpacity, Mathf.Clamp01(profile.RightCueOpacityRatio.Value * profile.Opacity.Value));
+        material.SetFloat(RightCueOpacity, Mathf.Clamp01(profile.RightCueOpacityRatio.Value * profile.Opacity.Value * Mathf.Lerp(1f, AimView.OtherEyeLight.Value, AimView.Blend)));
 
         // Registered 1x at the current view, independent of the main zone's zoom, digital zoom and
         // Hold Zoom When Aiming.
@@ -370,7 +372,7 @@ public static class ThermalMaterialProperties
         if (!mask)
         {
             material.SetFloat(TubeClip, 0f);
-            LogTubeClip(profile, $"requested but not applied - no {(useGoggleMask ? "goggle tube" : "TextureMask")} mask on this NightVision");
+            LogTubeClip(profile, "requested but not applied - this NightVision has no mask");
             return;
         }
 
@@ -378,7 +380,7 @@ public static class ThermalMaterialProperties
 
         if (size < 0.0001f) { size = 1f; }
 
-        LogTubeClip(profile, $"on - {(useGoggleMask ? "goggle tube" : "thermal")} mask '{mask!.name}' {mask.width}x{mask.height}, size {maskSize} x {profile.TubeMaskScale.Value}, channel {profile.TubeMaskChannel.Value}");
+        LogTubeClip(profile, useGoggleMask ? "on - goggle tube mask" : "on - thermal mask");
 
         material.SetFloat(TubeClip, 1f);
         material.SetTexture(TubeMask, mask);

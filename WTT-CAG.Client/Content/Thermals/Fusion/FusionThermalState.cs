@@ -2,6 +2,7 @@
 using System.Globalization;
 using Comfort.Common;
 using EFT;
+using UnityEngine;
 using WTT_CAG.Client.Core.Thermal;
 using WTT_CAG.Client.Core;
 
@@ -35,6 +36,9 @@ public static class FusionThermalState
     }
 
     public static bool ThermalOn { get; private set; } = true;
+
+    // Time.unscaledTime of the last press of the mode key.
+    public static float ModeChangedAt { get; private set; } = float.NegativeInfinity;
 
     public static void Reset()
     {
@@ -102,6 +106,8 @@ public static class FusionThermalState
         {
             _modeIndex = 0;
         }
+
+        ModeChangedAt = Time.unscaledTime;
 
         CagLog.Info($"[WTT-CAG] {profile.Name} mode: {ModeLabel(profile)}.");
     }

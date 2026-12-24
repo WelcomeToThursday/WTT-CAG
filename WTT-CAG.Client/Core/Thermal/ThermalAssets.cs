@@ -14,12 +14,14 @@ public static class ThermalAssets
     private const string SceneShaderName = "ThermalScene";
     private const string TubeOpticsShaderName = "TubeOptics";
     private const string FootprintShaderName = "FootprintDecal";
+    private const string DigitalNvShaderName = "DigitalNightVision";
 
     // Optics in front of the goggle tubes (Tarsier iris). Null if the bundle predates it.
     public static Material? TubeOpticsMaterial { get; private set; }
 
     // Visible footprints (FootprintDecals). Null if the bundle predates it: then only thermal shows them.
     public static Material? FootprintMaterial { get; private set; }
+    public static Material? DigitalNvMaterial { get; private set; }
 
     // The thermal model (ThermalWorld / CagThermalCamera). Warm objects (ThermalHeatLayer) need
     // HeatLayer; the scene itself needs ThermalScene. Without both, every device keeps the game's thermal.
@@ -126,6 +128,7 @@ public static class ThermalAssets
         SceneMaterial = BuildSceneMaterial(bundle);
         TubeOpticsMaterial = BuildTubeOpticsMaterial(bundle);
         FootprintMaterial = BuildFootprintMaterial(bundle);
+        DigitalNvMaterial = BuildDigitalNvMaterial(bundle);
 
         CagLog.Info(SceneReady
             ? "[WTT-CAG] Thermal model ready: every thermal device uses this mod's heat model (F12 > Thermal > Thermal Simulation)."
@@ -165,6 +168,22 @@ public static class ThermalAssets
         }
 
         CagLog.Info($"[WTT-CAG] Loaded shader '{shader.name}' (warm objects).");
+        return material;
+    }
+
+    private static Material? BuildDigitalNvMaterial(AssetBundle bundle)
+    {
+        var shader = LoadByName<Shader>(bundle, DigitalNvShaderName);
+
+        if (!shader || !shader!.isSupported)
+        {
+            Plugin.logger!.LogWarning($"[WTT-CAG] Shader '{DigitalNvShaderName}' {(shader ? "is not supported on this GPU" : "is not in the bundle")} - the Holosun DRS-NV shows the game's plain night vision.");
+            return null;
+        }
+
+        var material = new Material(shader) { name = "DigitalNightVisionMat_Runtime", hideFlags = HideFlags.DontSave };
+
+        CagLog.Info($"[WTT-CAG] Loaded shader '{shader.name}' (Holosun DRS-NV).");
         return material;
     }
 

@@ -9,8 +9,8 @@ namespace WTT_CAG.Client.Content.Ground;
 
 // Draws Footprints as screen-space decals (FootprintDecal.shader) on the head camera and the optic
 // camera: one command buffer each at BeforeLighting, so after the game's snow (BeforeReflections) has
-// been written into the G-buffer and before anything is lit. Rebuilt every frame in Camera.onPreCull
-// with one instanced draw of the prints in view.
+// been written into the G-buffer and before anything is lit: one instanced draw of the prints near you.
+// The buffer is only filled again when the prints have changed (Footprints.Version).
 internal static class FootprintDecals
 {
     public static readonly ThermalSetting<bool> Enabled = new() { Default = true };
@@ -20,14 +20,19 @@ internal static class FootprintDecals
     private const int MaxInstances = 1023;
 
     // The box around a print: the sole plus a margin, and 16 cm through the ground.
-    private static readonly Vector3 BoxScale = new(Footprints.Width * 1.5f, 0.16f, Footprints.Length * 1.25f);
+    public static readonly Vector3 BoxScale = new(Footprints.Width * 1.5f, 0.16f, Footprints.Length * 1.25f);
 
     private static readonly int PrintId = Shader.PropertyToID("_Print");
     private static readonly int Print2Id = Shader.PropertyToID("_Print2");
 
-    private static readonly Dictionary<Camera, CommandBuffer> Buffers = new();
+    private sealed class View(CommandBuffer buffer)
+    {
+        public readonly CommandBuffer Buffer = buffer;
+        public int Version = -1;   // of the prints in the buffer; -1: empty
+    }
+
+    private static readonly Dictionary<Camera, View> Views = new();
     private static readonly List<Camera> Gone = new();
-    private static readonly Plane[] Planes = new Plane[6];
     private static readonly Matrix4x4[] Matrices = new Matrix4x4[MaxInstances];
     private static readonly Vector4[] Params = new Vector4[MaxInstances];
     private static readonly Vector4[] Params2 = new Vector4[MaxInstances];
@@ -64,17 +69,22 @@ internal static class FootprintDecals
         if (!IsGameView(camera)) { return; }
 
         var material = ThermalAssets.FootprintMaterial;
-        var buffer = BufferFor(camera);
-
-        buffer.Clear();
+        var view = ViewFor(camera);
+        var buffer = view.Buffer;
 
         if (!Enabled.Value || !Footprints.Enabled.Value || !material || Footprints.Prints.Count == 0
             || camera.actualRenderingPath != RenderingPath.DeferredShading)
         {
+            if (view.Version >= 0) { buffer.Clear(); }
+
+            view.Version = -1;
             return;
         }
 
-        GeometryUtility.CalculateFrustumPlanes(camera, Planes);
+        if (view.Version == Footprints.Version) { return; }
+
+        view.Version = Footprints.Version;
+        buffer.Clear();
 
         var eye = camera.transform.position;
         var rangeSq = DrawDistance.Value * DrawDistance.Value;
@@ -84,9 +94,8 @@ internal static class FootprintDecals
         {
             if (print.Surface == Footprints.Surface.Hard || print.Remaining <= 0.01f) { continue; }
             if ((print.Position - eye).sqrMagnitude > rangeSq) { continue; }
-            if (!GeometryUtility.TestPlanesAABB(Planes, new Bounds(print.Position, Vector3.one * Footprints.Length))) { continue; }
 
-            Matrices[count] = Matrix4x4.TRS(print.Position, print.Rotation, BoxScale);
+            Matrices[count] = print.Box;
             Params[count] = new Vector4((float)print.Surface - 1f, Mathf.Clamp01(print.Remaining), print.Softness, print.Left ? -1f : 1f);
             Params2[count] = new Vector4(print.DepthM, Wet(print), 0f, 0f);
 
@@ -139,25 +148,28 @@ internal static class FootprintDecals
         return camera == manager.Camera || (manager.OpticCameraManager != null && camera == manager.OpticCameraManager.Camera);
     }
 
-    private static CommandBuffer BufferFor(Camera camera)
+    private static View ViewFor(Camera camera)
     {
+        if (Views.TryGetValue(camera, out var view)) { return view; }
+
         // Drop the buffers of cameras that are gone (a raid ended).
-        foreach (var known in Buffers.Keys)
+        foreach (var known in Views)
         {
-            if (!known) { Gone.Add(known); }
+            if (known.Key) { continue; }
+
+            known.Value.Buffer.Release();
+            Gone.Add(known.Key);
         }
 
-        foreach (var known in Gone) { Buffers.Remove(known); }
+        foreach (var known in Gone) { Views.Remove(known); }
 
         Gone.Clear();
 
-        if (Buffers.TryGetValue(camera, out var buffer)) { return buffer; }
+        view = new View(new CommandBuffer { name = "WTT-CAG Footprints" });
+        camera.AddCommandBuffer(Event, view.Buffer);
+        Views[camera] = view;
 
-        buffer = new CommandBuffer { name = "WTT-CAG Footprints" };
-        camera.AddCommandBuffer(Event, buffer);
-        Buffers[camera] = buffer;
-
-        return buffer;
+        return view;
     }
 
     private static Mesh Cube()

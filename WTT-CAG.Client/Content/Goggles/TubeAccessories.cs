@@ -9,16 +9,9 @@ using WTT_CAG.Client.Core;
 
 namespace WTT_CAG.Client.Content.Goggles;
 
-// What is mounted on each tube of the worn goggle, by tube index in Borkel's lens layout order:
-//   monocular: 0
-//   binocular: 0 left, 1 right
-//   quad:      0 outer left, 1 inner left, 2 inner right, 3 outer right
-//
-// Read from the goggle's tube slots (set up server-side in BaseGameGoggleEdits): a Tarsier Eclipse
-// sits in a tube slot directly; an ECOTI sits in an ECOTI bracket that sits in a tube slot. Each
-// goggle's slots are mapped to tubes by where they are on the model. Read again only when your gear
-// can have changed (InventoryWatch: the inventory screen closed, or a new raid). The debug setting
-// "Test Tarsier Tubes", when filled in, overrides the Tarsiers so the iris can be tried on any goggle.
+// What is mounted on each tube of the worn goggle: a Tarsier sits in the tube slot, an ECOTI in a bracket in it.
+// Tubes follow Borkel's order: binocular 0 left, 1 right; quad 0 to 3, left to right.
+// Read again only when gear can have changed (InventoryWatch).
 internal static class TubeAccessories
 {
     public const int MaxTubes = 4;

@@ -2,11 +2,8 @@ using UnityEngine;
 
 namespace WTT_CAG.Client.Core.HelmetAccessories;
 
-// A pose delta in the accessory root's parent-slot local space, applied on top of the vanilla
-// local pose captured at insert time:
-//   position = basePosition + PositionDelta
-//   rotation = RotationDelta * baseRotation
-// Scale, parent and the instance graph are never touched.
+// A pose change in the slot's local space, on top of the stock pose:
+// position = base + PositionDelta, rotation = RotationDelta * base.
 public readonly struct AccessoryPose(Vector3 positionDelta, Quaternion rotationDelta)
 {
     public readonly Vector3 PositionDelta = positionDelta;

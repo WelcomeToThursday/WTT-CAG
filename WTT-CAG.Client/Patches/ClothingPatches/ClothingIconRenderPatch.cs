@@ -16,21 +16,8 @@ using SpriteFactory = IconCreatorBase<EFT.Customization.CustomizationClothing, E
 namespace WTT_CAG.Client.Patches.ClothingPatches;
 
 /// <summary>
-/// Replaces ClothingIconCreator.RenderModel with a version that can't jam.
-///
-/// The vanilla method shares one preview object ("Preview GO") between every
-/// clothing icon render and guards it with a _containerIsBusy flag. Renders
-/// queue up behind that flag, and End() (closing the clothing screen) destroys
-/// the preview object and nulls its MeshFilter while they wait. The next render
-/// then hits a null MeshFilter (the NRE in set_sharedMesh). That exception
-/// leaves _containerIsBusy stuck on true, so every icon after it waits forever
-/// and no clothing icons load for the rest of the session.
-///
-/// Custom clothing makes this likely because none of it has a cached icon on
-/// disk yet, so a whole batch of renders queues up at once.
-///
-/// This version does the same work, but rebuilds the preview object if it's
-/// gone and always releases the busy flag.
+/// Replaces ClothingIconCreator.RenderModel. Closing the clothing screen mid-render left vanilla's busy flag set,
+/// so no clothing icon loaded again that session. This rebuilds the preview if it's gone and always clears the flag.
 /// </summary>
 public class ClothingIconRenderPatch : ModulePatch
 {

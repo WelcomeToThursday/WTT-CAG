@@ -9,21 +9,8 @@ using UInput = UnityEngine.Input;
 
 namespace WTT_CAG.Client.Content.HelmetAccessories;
 
-// Move/rotate gizmo for fitting helmet accessories in an inspect window.
-//
-//   Edit key   start (on the inspect window under the mouse) / stop. Stopping discards unsaved changes.
-//   R          Move / Rotate
-//   T          next accessory (only with no unsaved changes)
-//   Move:      drag an arrow along X (red) / Y (green) / Z (blue), or the centre box to move freely
-//   Rotate:    drag a ring to turn about that axis
-//   Panel:     numeric fields, Save / Cancel / Reset
-//
-// Axes are the accessory's slot-bone axes, the space the saved offsets are in. Edits are a draft:
-// the preview model shows it live, Save writes it once, Cancel restores what was saved, Reset
-// removes the saved pose and returns to stock.
-//
-// The component is disabled except while editing, so it costs nothing otherwise. While editing it
-// only works on the one inspect window it was started on.
+// Move/rotate gizmo for fitting helmet accessories in an inspect window. Edit key starts and stops, R switches
+// move and rotate, T goes to the next accessory, right-drag turns the helmet, scroll zooms. Edits are a draft until Save. Disabled except while editing.
 public sealed class HelmetAccessoryEditor : MonoBehaviour
 {
     private enum Tool { Move, Rotate }
@@ -31,6 +18,8 @@ public sealed class HelmetAccessoryEditor : MonoBehaviour
 
     private const float HitPixels = 8f;
     private const float GizmoPixels = 90f;
+    private const float TurnDegreesPerPixel = 0.4f;
+    private const float ZoomPerNotch = 0.12f;   // as the inspect window
     private const int RingPoints = 64;
     private const float EdgeOnDot = 0.15f;  // ray nearly parallel to a ring's plane: use the tangent drag
 
@@ -51,6 +40,8 @@ public sealed class HelmetAccessoryEditor : MonoBehaviour
     private int _selected = -1;
     private int _selectedGeneration;
     private string? _selectedCanonical;  // survives model rebuilds
+    private PreviewInputLayer? _input;
+    private bool _ownZoom;
 
     private Tool _tool = Tool.Move;
     private Handle _hover, _drag;
@@ -116,12 +107,11 @@ public sealed class HelmetAccessoryEditor : MonoBehaviour
         _instance!.TryStart();
     }
 
-    // Prefixes of WeaponPreview.Rotate and .Zoom: while the editor is open, the edited preview is
-    // frozen - no drag rotation, no scroll zoom - so the helmet holds still under the gizmo. Every other
-    // preview turns as normal. Close the editor (edit key) to turn or zoom the helmet again.
+    // Prefixes of WeaponPreview.Rotate and .Zoom: while the editor is open, only the editor turns and zooms the
+    // edited preview (TurnView, ZoomView). Every other preview works as normal.
     public static bool SuppressRotate(WeaponPreview preview)
     {
-        return IsEditing && _instance!._binding!.Preview == preview;
+        return IsEditing && !_instance!._ownZoom && _instance._binding!.Preview == preview;
     }
 
     public static void OnBindingClosing(InspectPreviews.Binding binding)
@@ -169,6 +159,7 @@ public sealed class HelmetAccessoryEditor : MonoBehaviour
         _dirty = false;
         _status = AccessoryPoseStore.IsReadOnly ? "Pose file is from a newer version: saving is off." : "";
         enabled = true;
+        _input = PreviewInputLayer.Cover(binding.Raw!, TurnView, ZoomView);
 
         CagLog.Info($"[WTT-CAG] Helmet accessories: editor started. Counters: {AccessoryFitStats.Snapshot()}");
         Rebind();
@@ -180,6 +171,9 @@ public sealed class HelmetAccessoryEditor : MonoBehaviour
 
         if (_dirty) { Revert(); }
 
+        if (_input) { Destroy(_input!.gameObject); }
+
+        _input = null;
         _fittables.Clear();
         _binding = null;
         _camera = null;
@@ -189,6 +183,30 @@ public sealed class HelmetAccessoryEditor : MonoBehaviour
         enabled = false;
 
         CagLog.Info($"[WTT-CAG] Helmet accessories: editor stopped. {reason} Counters: {AccessoryFitStats.Snapshot()}");
+    }
+
+    private void TurnView(Vector2 delta)
+    {
+        var preview = _binding?.Preview;
+
+        if (!preview || !preview!.Rotator || !preview.WeaponPreviewCamera || _drag != Handle.None) { return; }
+
+        preview.Rotator.rotation = Quaternion.AngleAxis(-delta.x * TurnDegreesPerPixel, Vector3.up)
+            * Quaternion.AngleAxis(delta.y * TurnDegreesPerPixel, preview.WeaponPreviewCamera.transform.right)
+            * preview.Rotator.rotation;
+        _geometryValid = false;
+    }
+
+    private void ZoomView(float scroll)
+    {
+        var preview = _binding?.Preview;
+
+        if (!preview) { return; }
+
+        _ownZoom = true;
+        preview!.Zoom(scroll * ZoomPerNotch);
+        _ownZoom = false;
+        _geometryValid = false;
     }
 
     // (Re)collect the accessories of the bound model. Keeps the selection, the tool and an unsaved
@@ -755,12 +773,13 @@ public sealed class HelmetAccessoryEditor : MonoBehaviour
         _boxStyle ??= new GUIStyle(GUI.skin.box) { fontSize = 13, wordWrap = true };
 
         // Top-left corner of the preview image, in GUI coordinates (top-left origin).
-        _panelRect = new Rect(_view.xMin + 8f, Screen.height - _view.yMax + 8f, 380f, 250f);
+        _panelRect = new Rect(_view.xMin + 8f, Screen.height - _view.yMax + 8f, 380f, 275f);
 
         GUILayout.BeginArea(_panelRect, _boxStyle);
 
         var key = KeyboardConfigSection.HelmetAccessoryEditKey?.Value.ToString() ?? "";
         GUILayout.Label($"HELMET ACCESSORIES - {(_tool == Tool.Move ? "MOVE" : "ROTATE")}   ({key} to exit)");
+        GUILayout.Label("Right-drag turns the helmet, scroll zooms.");
 
         if (_selected < 0)
         {

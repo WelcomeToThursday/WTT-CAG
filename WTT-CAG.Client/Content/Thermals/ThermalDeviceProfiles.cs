@@ -32,31 +32,37 @@ public static class ThermalDeviceProfiles
             opacity: 0.72f,
             clipToTubes: true, tubeMaskScale: 0.7887324f, tubeMaskSoftness: 0.08338028f,
             heatKeyOnly: true,
-            heatPower: 0.3896714f, traceIntensity: 1.547418f, outlineIntensity: 2.817089f, outlineWidth: 0.002234742f,
+            heatGain: 3.697183f, heatPower: 1.033803f, traceIntensity: 1.547418f, outlineIntensity: 2.817089f, outlineWidth: 0.002234742f,
             fxNoise: true, fxFpsStuck: true, fxMotionBlur: true, fxGlitch: true,
             overlayOpacity: 0.7042254f,
             modes: [ThermalMode.Outline, ThermalMode.WhiteHot, ThermalMode.BlackHot],
             hud: "FPanoHud", hudOffsetY: 15.21127f, hudScale: 0.6384977f,
+            // The left eye: the right one's rectangle mirrored about screen centre.
+            rightCue: true, rightCueOpacityRatio: 0.35f,
+            rightCueRectWidth: 550.9389f, rightCueRectHeight: 558.6385f, rightCueRectOffsetX: -225.3521f, rightCueRectInset: 21.12676f, rightCueSoftness: 0.007042254f,
             offInCycle: true);
 
         Register("F-PANO Fused", "6aece3759b55c16086112d9e",
             hot: new Color(1f, 1f, 0.6666667f, 1f),
-            fov: 40f, zoom: 1f,
+            fov: 40f, zoom: 1f, distanceFade: 0.03661972f,
             zoneCount: 1,
             zoneCentersX: [0.5016901f, 0.41f, 0.59f, 0.78f],
             zoneCentersY: [0.48f, 0.5f, 0.5f, 0.48f],
             zoneEnabled: [true, false, false, false],
             zoneRadius: [0.4987794f, 0.2f, 0.2f, 0.2f],
             zoneSoftness: [0.2084977f, 0.07f, 0.07f, 0.07f],
-            zoneShape: 0, rectFromHud: false, rectWidth: 532.3944f, rectHeight: 587.6526f, rectOffsetX: 225.3521f, rectInset: 21.12676f, rectSoftness: 0.009042257f,
-            clipToTubes: true, tubeMaskScale: 0.7816901f, tubeMaskSoftness: 0.1030986f,
-            heatKeyOnly: true,
+            zoneShape: 1, rectFromHud: false, rectWidth: 532.3944f, rectHeight: 587.6526f, rectOffsetX: 225.3521f, rectInset: 21.12676f, rectSoftness: 0.009042257f,
+            clipToTubes: true, tubeMaskScale: 0.7816901f, tubeMaskSoftness: 0.1030986f, softTubeMask: true,
+            heatKeyOnly: true, heatKeyBackground: 0.1032864f,
             autoGain: true,
             traceThreshold: 0.2530517f, traceSoftness: 0.3685446f, traceIntensity: 1.838498f, outlineWidth: 0.003840375f,
             fxNoise: true, fxFpsStuck: true, fxMotionBlur: true, fxGlitch: true,
             overlayOpacity: 0.6995305f, overlayTint: new Color(0f, 0.9529412f, 1f, 1f),
             modes: [ThermalMode.Outline, ThermalMode.WhiteHot, ThermalMode.BlackHot],
             hud: "FPanoHud", hudScale: 0.6795775f,
+            // The left eye: the right one's rectangle mirrored about screen centre.
+            rightCue: true, rightCueOpacityRatio: 0.35f,
+            rightCueRectWidth: 532.3944f, rightCueRectHeight: 587.6526f, rightCueRectOffsetX: -225.3521f, rightCueRectInset: 21.12676f, rightCueSoftness: 0.009042257f,
             offInCycle: true);
 
         Register("SkeetIR / PVS-14", "6af8bebd979735ba4efe9805",
@@ -74,9 +80,8 @@ public static class ThermalDeviceProfiles
             modes: [ThermalMode.WhiteHot, ThermalMode.BlackHot, ThermalMode.EdgeDetect],
             zoomLevels: [1f, 2f, 0.5f],
             hud: "SkeetIrHud", hudNeedsThermal: true, hudOffsetX: -225.3521f, hudOffsetY: 45.6338f,
-            // Right PVS-14: faint cue at 10% of the left. Starting rectangle is the left one mirrored
-            // about screen centre; tune it to the real right tube.
-            rightCue: true, rightCueOpacityRatio: 0.10f,
+            // The other eye: the same rectangle mirrored about screen centre.
+            rightCue: true, rightCueOpacityRatio: 0.35f,
             rightCueRectWidth: 754.9296f, rightCueRectHeight: 509.39f, rightCueRectOffsetX: 352.1127f, rightCueRectInset: 32.39437f, rightCueSoftness: 0.03f);
 
         // Active while an ECOTI is on a goggle with no thermal of its own. EcotiProjection draws it, so the
@@ -196,7 +201,7 @@ public static class ThermalDeviceProfiles
         float contourFadeMin = 0.4f,
         float contourContrastGain = 4f,
         bool rightCue = false,
-        float rightCueOpacityRatio = 0.10f,
+        float rightCueOpacityRatio = 0.35f,
         float rightCueRectWidth = 750f,
         float rightCueRectHeight = 510f,
         float rightCueRectOffsetX = 350f,

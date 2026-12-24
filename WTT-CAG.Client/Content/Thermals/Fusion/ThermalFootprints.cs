@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using WTT_CAG.Client.Content.Ground;
@@ -6,18 +7,9 @@ using WTT_CAG.Client.Core.Thermal;
 
 namespace WTT_CAG.Client.Content.Thermals.Fusion;
 
-// Footprints in thermal. The prints themselves are kept by Footprints (Content/Ground), which also
-// draws them as visible decals; here each is drawn into the temperature image as a boot sole that
-// adds a difference to whatever the scene model says the ground is (HeatLayer pass HEAT_DELTA).
-//
-//   In snow    the track is what shows, not body heat. A surface open to a clear sky radiates away and
-//              sits below the air; the bottom of a print sees less sky, so at night it reads warmer
-//              than the snow around it. In sun the print's walls shade its floor, so by day it reads
-//              cooler. It fades as new snow fills the print.
-//   In leaves  the boot shows the damp layer under the litter, which neither cools at night nor
-//              warms in sun as much as the loose leaves: the same signs, smaller.
-//   Anywhere   a boot sole leaves a little of its warmth on a cold surface: under a degree to a couple
-//              of degrees, gone in about a minute.
+// Footprints in thermal, drawn as a temperature difference on the ground. A snow track sees less sky, so it reads
+// warmer than the snow at night and cooler in sun; leaves do the same, less. The boot's own warmth lasts about a
+// minute. One mesh, rebuilt only when Footprints.Version changes.
 internal static class ThermalFootprints
 {
     private const int Pass = 2;
@@ -30,36 +22,60 @@ internal static class ThermalFootprints
 
     private const float GoneC = 0.1f;
 
-    private static readonly int HeatId = Shader.PropertyToID("_WttHeat");
-
     public static readonly ThermalSetting<bool> Enabled = new() { Default = true };
     public static readonly ThermalSetting<float> Strength = new() { Default = 1f };
 
-    private static Mesh? _quad;
+    // Only in a HeatLayer whose footprint pass takes each print's difference from the mesh.
+    private const string BatchProperty = "_WttPrintBatch";
+
+    private static readonly List<Vector3> Vertices = new(Footprints.MaxPrints * 4);
+    private static readonly List<Vector3> Uvs = new(Footprints.MaxPrints * 4);   // u, v, difference in C
+    private static readonly List<int> Triangles = new(Footprints.MaxPrints * 6);
+
+    private static Mesh? _mesh;
+    private static int _version = -1;
+    private static bool _warned;
 
     // ── Drawing (from ThermalHeatLayer.Draw) ────────────────────────────────
 
-    public static void Draw(CommandBuffer buffer, Camera camera, Plane[] planes, Material material, float rangeSq)
+    public static void Draw(CommandBuffer buffer, Camera camera, Material material, float rangeSq)
     {
-        var prints = Footprints.Prints;
+        if (!Enabled.Value || Footprints.Prints.Count == 0 || material.passCount <= Pass) { return; }
 
-        if (!Enabled.Value || prints.Count == 0 || material.passCount <= Pass) { return; }
+        if (!material.HasProperty(BatchProperty))
+        {
+            if (!_warned) { Plugin.logger?.LogWarning("[WTT-CAG] HeatLayer in the bundle is out of date - no footprints in thermal. Rebuild the bundle."); }
 
-        var mesh = Quad();
+            _warned = true;
+            return;
+        }
+
+        if (_version != Footprints.Version || !_mesh)
+        {
+            _version = Footprints.Version;
+            Rebuild(camera.transform.position, rangeSq);
+        }
+
+        if (Vertices.Count > 0) { buffer.DrawMesh(_mesh, Matrix4x4.identity, material, 0, Pass); }
+    }
+
+    private static void Rebuild(Vector3 eye, float rangeSq)
+    {
+        Vertices.Clear();
+        Uvs.Clear();
+        Triangles.Clear();
+
         var now = UnityEngine.Time.time;
-        var eye = camera.transform.position;
         var strength = Strength.Value;
 
         // The same for every print of a kind right now.
         var snowDelta = SnowSkyShare * ThermalWorld.SkyCoolingC - SnowSunShare * ThermalWorld.SunGainC;
         var leafDelta = LeafSkyShare * ThermalWorld.SkyCoolingC - LeafSunShare * ThermalWorld.SunGainC;
-        var scale = new Vector3(Footprints.Width, Footprints.Length, 1f);
 
-        foreach (var print in prints)
+        foreach (var print in Footprints.Prints)
         {
-            var age = now - print.Time;
-            var delta = print.ContactC * Mathf.Exp(-age / Footprints.ContactTau);
             var left = Mathf.Clamp01(print.Remaining);
+            var delta = print.ContactC * Mathf.Exp(-(now - print.Time) / Footprints.ContactTau);
 
             delta += print.Surface switch
             {
@@ -72,35 +88,42 @@ internal static class ThermalFootprints
 
             if (Mathf.Abs(delta) < GoneC) { continue; }
             if ((print.Position - eye).sqrMagnitude > rangeSq) { continue; }
-            if (!GeometryUtility.TestPlanesAABB(planes, new Bounds(print.Position, Vector3.one * Footprints.Length))) { continue; }
 
-            // The quad faces +Z: lay it on the ground, toe along +Y.
-            var rotation = Quaternion.LookRotation(print.Rotation * Vector3.up, print.Rotation * Vector3.forward);
-            var position = print.Position + print.Rotation * Vector3.up * 0.01f;
-            var mirror = print.Left ? new Vector3(-scale.x, scale.y, 1f) : scale;
+            // Flat on the ground, a centimetre up, heel to toe along v; a left boot is the right one mirrored.
+            var centre = print.Position + print.Rotation * new Vector3(0f, 0.01f, 0f);
+            var side = print.Rotation * new Vector3(Footprints.Width * (print.Left ? 0.5f : -0.5f), 0f, 0f);
+            var toe = print.Rotation * new Vector3(0f, 0f, Footprints.Length * 0.5f);
+            var first = Vertices.Count;
 
-            buffer.SetGlobalFloat(HeatId, delta);
-            buffer.DrawMesh(mesh, Matrix4x4.TRS(position, rotation, mirror), material, 0, Pass);
+            Vertices.Add(centre - side - toe);
+            Vertices.Add(centre + side - toe);
+            Vertices.Add(centre + side + toe);
+            Vertices.Add(centre - side + toe);
+
+            Uvs.Add(new Vector3(0f, 0f, delta));
+            Uvs.Add(new Vector3(1f, 0f, delta));
+            Uvs.Add(new Vector3(1f, 1f, delta));
+            Uvs.Add(new Vector3(0f, 1f, delta));
+
+            Triangles.Add(first);
+            Triangles.Add(first + 1);
+            Triangles.Add(first + 2);
+            Triangles.Add(first);
+            Triangles.Add(first + 2);
+            Triangles.Add(first + 3);
         }
+
+        if (!_mesh)
+        {
+            _mesh = new Mesh { name = "CAG footprints", hideFlags = HideFlags.DontSave };
+            _mesh.MarkDynamic();
+        }
+
+        _mesh!.Clear();
+        _mesh.SetVertices(Vertices);
+        _mesh.SetUVs(0, Uvs);
+        _mesh.SetTriangles(Triangles, 0);
     }
 
     public static int Count => Footprints.Prints.Count;
-
-    // A unit quad in the XY plane, facing +Z: +Y is the toe.
-    private static Mesh Quad()
-    {
-        if (_quad) { return _quad!; }
-
-        _quad = new Mesh
-        {
-            name = "CAG footprint",
-            vertices = [new(-0.5f, -0.5f, 0f), new(0.5f, -0.5f, 0f), new(0.5f, 0.5f, 0f), new(-0.5f, 0.5f, 0f)],
-            uv = [new(0f, 0f), new(1f, 0f), new(1f, 1f), new(0f, 1f)],
-            triangles = [0, 1, 2, 0, 2, 3],
-            hideFlags = HideFlags.DontSave
-        };
-
-        _quad.RecalculateBounds();
-        return _quad;
-    }
 }

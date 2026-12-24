@@ -7,22 +7,9 @@ using UnityEngine;
 
 namespace WTT_CAG.Client.Core.Compat;
 
-// Link to Borkel's Realistic NVGs (com.borkel.nvgmasks). CAG never patches his plugin and never
-// writes to his fields. His DLL is not referenced, so CAG still loads without it.
-//
-// Two levels, decided once at startup by Check():
-//   - Api: his renderer has the public external API (ExternalApiVersion >= 1). CAG calls it to
-//     read tube positions and to hand him the Tarsier iris and the fused goggles' display, which
-//     he draws inside his own effect.
-//   - Available without Api (an older version of his mod): CAG only reads where he drew the tubes
-//     last frame from his renderer's material, and draws the Tarsier iris itself.
-// If his plugin isn't loaded, or neither can be read, Available stays false and the Tarsier is
-// never set up.
-//
-// Without the API, tube positions come from his shader's own maths (CustomNightVision.shader,
-// OpticTextureUV):
-//   opticUV = (screenUV - _LensCenter) * (screenAspect / _OpticTextureAspect, 1) / _OpticTextureScale + 0.5
-// A lens radius is in optic-texture heights, so it is radius * _OpticTextureScale screen heights.
+// Link to Borkel's Realistic NVGs, by reflection so CAG loads without it. Api: his external API is there. Available
+// without Api: an older version, where tube positions are read from his material and CAG draws the iris itself.
+// Never patches his plugin or writes to his fields.
 internal static class BorkelNvg
 {
     public const string Guid = "com.borkel.nvgmasks";
@@ -43,8 +30,8 @@ internal static class BorkelNvg
 
     private static bool _checked;
     private static Type? _rendererType;
-    private static FieldInfo? _material;
-    private static PropertyInfo? _nightVisionEnabled;
+    private static Func<Component, Material>? _material;
+    private static Func<Component, bool>? _nightVisionEnabled;
 
     // His public API, compiled into direct calls (no allocation per call).
     private static Func<Component, Camera, Vector4[], int[], int>? _getLensScreenCircles;
@@ -59,6 +46,8 @@ internal static class BorkelNvg
     // API 2: the goggle's own geometry (objective offsets, see-through eyepieces). Optional.
     private static Action<Component, object, int, Vector3>? _setLensObjectiveOffset;
     private static Action<Component, object, int, float, float>? _setLensSeeThrough;
+    private static Action<Component, object, Color>? _setSeeThroughTint;
+    private static Action<Component, object, Vector2>? _setViewOffset;
     private static readonly int ApiObjectiveId = Shader.PropertyToID("_LensObjectiveEnabled");
 
     private static readonly int LensCenter = Shader.PropertyToID("_LensCenter");
@@ -127,17 +116,17 @@ internal static class BorkelNvg
 
         const BindingFlags instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-        _nightVisionEnabled = _rendererType.GetProperty("NightVisionEnabled", instance);
+        _nightVisionEnabled = Getter<bool>(_rendererType.GetProperty("NightVisionEnabled", instance));
         Api = BindApi(_rendererType);
 
         // Without the API, the tube layout is read from his material.
-        _material = _rendererType.GetField("material", instance);
+        _material = Getter<Material>(_rendererType.GetField("material", instance));
 
         _nearPassActive = _rendererType.GetProperty("NearPassActive", instance);
         _sharpDistance = _rendererType.GetField("sharpDistance", instance);
         _fullBlurDistance = _rendererType.GetField("fullBlurDistance", instance);
 
-        var readable = _nightVisionEnabled?.PropertyType == typeof(bool) && (Api || _material?.FieldType == typeof(Material));
+        var readable = _nightVisionEnabled != null && (Api || _material != null);
 
         if (!readable)
         {
@@ -197,6 +186,8 @@ internal static class BorkelNvg
         {
             _setLensObjectiveOffset = Bind<Action<Component, object, int, Vector3>>(renderer, "SetLensObjectiveOffset", typeof(object), typeof(int), typeof(Vector3));
             _setLensSeeThrough = Bind<Action<Component, object, int, float, float>>(renderer, "SetLensSeeThrough", typeof(object), typeof(int), typeof(float), typeof(float));
+            _setSeeThroughTint = Bind<Action<Component, object, Color>>(renderer, "SetSeeThroughTint", typeof(object), typeof(Color));
+            _setViewOffset = Bind<Action<Component, object, Vector2>>(renderer, "SetViewOffset", typeof(object), typeof(Vector2));
             GeometryApi = true;
         }
         catch (Exception e)
@@ -208,7 +199,18 @@ internal static class BorkelNvg
     // True when the shader he is drawing with reads the geometry API (his bundle can be older than his DLL).
     public static bool ShaderHasGeometryApi(Component renderer)
     {
-        return _material?.GetValue(renderer) is Material material && material && material.HasProperty(ApiObjectiveId);
+        return _material?.Invoke(renderer) is { } material && material && material.HasProperty(ApiObjectiveId);
+    }
+
+    // Compiles renderer => ((RealisticNightVisionRenderer)renderer).Member. Null if it isn't there or isn't a T.
+    private static Func<Component, T>? Getter<T>(MemberInfo? member)
+    {
+        if (member == null) { return null; }
+
+        var target = Expression.Parameter(typeof(Component), "renderer");
+        var read = Expression.MakeMemberAccess(Expression.Convert(target, member.DeclaringType!), member);
+
+        return read.Type == typeof(T) ? Expression.Lambda<Func<Component, T>>(read, target).Compile() : null;
     }
 
     // Compiles (Component renderer, args...) => ((RealisticNightVisionRenderer)renderer).Method(args...).
@@ -250,7 +252,7 @@ internal static class BorkelNvg
 
         if (!renderer || renderer is not Behaviour { isActiveAndEnabled: true }) { return null; }
 
-        return _nightVisionEnabled!.GetValue(renderer) is true ? renderer : null;
+        return _nightVisionEnabled!(renderer) ? renderer : null;
     }
 
     // True when his renderer is drawing with a shader that reads the API's values. False until his
@@ -258,7 +260,7 @@ internal static class BorkelNvg
     // then CAG draws the iris and the fused display itself, as without the API.
     public static bool ShaderHasApi(Component renderer)
     {
-        if (!Api || _material?.GetValue(renderer) is not Material material || !material || !material.shader) { return false; }
+        if (!Api || _material?.Invoke(renderer) is not { } material || !material || !material.shader) { return false; }
 
         var id = material.shader.GetInstanceID();
 
@@ -279,7 +281,7 @@ internal static class BorkelNvg
     {
         if (_nearPassActive?.GetValue(renderer) is not bool active) { return null; }
 
-        var shaderFixed = _material?.GetValue(renderer) is Material material && material && material.HasProperty(ApiApertureMinId);
+        var shaderFixed = _material?.Invoke(renderer) is { } material && material && material.HasProperty(ApiApertureMinId);
 
         if (!active)
         {
@@ -325,7 +327,7 @@ internal static class BorkelNvg
 
     private static int TubesFromMaterial(Component renderer, Camera camera, Tube[] tubes)
     {
-        if (_material?.GetValue(renderer) is not Material material || !material) { return 0; }
+        if (_material?.Invoke(renderer) is not { } material || !material) { return 0; }
 
         var scale = Mathf.Max(material.GetFloat(OpticTextureScale), 0.0001f);
         var opticAspect = Mathf.Max(material.GetFloat(OpticTextureAspect), 0.0001f);
@@ -386,6 +388,17 @@ internal static class BorkelNvg
     public static void SetLensSeeThrough(Component renderer, object owner, int lens, float directTransmission, float brightCutoff)
     {
         _setLensSeeThrough?.Invoke(renderer, owner, lens, directTransmission, brightCutoff);
+    }
+
+    public static void SetSeeThroughTint(Component renderer, object owner, Color linearTint)
+    {
+        _setSeeThroughTint?.Invoke(renderer, owner, linearTint);
+    }
+
+    // Moves the goggle view across the screen, in screen heights.
+    public static void SetViewOffset(Component renderer, object owner, Vector2 screenHeights)
+    {
+        _setViewOffset?.Invoke(renderer, owner, screenHeights);
     }
 
     // Light added to one tube's input, amplified by the tube like the scene: a clip-on in front of it.

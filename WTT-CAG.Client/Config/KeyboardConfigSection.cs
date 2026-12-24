@@ -9,6 +9,8 @@ public class KeyboardConfigSection : IConfigSection
     internal static ConfigEntry<KeyboardShortcut>? ThermalModeKey;
     internal static ConfigEntry<KeyboardShortcut>? ThermalZoomKey;
     internal static ConfigEntry<KeyboardShortcut>? IrisKey;
+    internal static ConfigEntry<KeyboardShortcut>? StrobeKey;
+    internal static ConfigEntry<KeyboardShortcut>? StrobeModeKey;
 
     // Null unless BuildFlags.DebugBuild.
     internal static ConfigEntry<KeyboardShortcut>? HeatProbeKey;
@@ -28,6 +30,11 @@ public class KeyboardConfigSection : IConfigSection
         {
             IrisKey = thermal.Entry("Tarsier Iris Key", new KeyboardShortcut(KeyCode.None), "Hold and scroll to turn the Tarsier Eclipse iris on the worn goggle: scroll up opens it, down closes it. Every iris on the goggle turns together. Pick a key you don't also use with the scroll wheel in the game.");
         }
+
+        var strobe = new SectionBinder(cfg, ConfigSections.Strobe);
+
+        StrobeKey = strobe.Entry("Strobe Key", new KeyboardShortcut(KeyCode.None), "Switches the helmet strobe on or off by itself. While this is not set, the game's helmet light key switches the strobe together with any other light on the helmet.");
+        StrobeModeKey = strobe.Entry("Strobe Mode Key", new KeyboardShortcut(KeyCode.None), "Steps the helmet strobe through green, green with a white flash, infrared flash and bright infrared flash.");
 
         if (BuildFlags.DebugBuild)
         {

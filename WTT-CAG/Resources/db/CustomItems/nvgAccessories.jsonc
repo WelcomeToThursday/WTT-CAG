@@ -336,5 +336,169 @@
     ],
     "addWeaponPreset": false,
     "weaponPresets": []
+  },
+  "6b2f1a7c94d3e05b68c2a917": { // Shaw Concepts BRAIN pouch with weights; goes in the mod_counterweight slot (HelmetAccessorySlots)
+    "itemTplToClone": "5a16b8a9fcdbcb00165aa6ca", // Norotos Titanium Advanced Tactical Mount (base game)
+    "parentId": "55818b224bdc2dde698b456f",
+    "handbookParentId": "5b5f749986f774094242f199",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Headwear/helmets/attachments/helmet_shaw_brain_pouch.bundle",
+        "rcid": ""
+      },
+      "Name": "helmet_shaw_brain_pouch",
+      "ShortName": "BRAIN",
+      "Weight": 0.35, // with weights in it; estimate
+      "Width": 1,
+      "Height": 1,
+      "ConflictingItems": [],
+      "CanRequireOnRagfair": false,
+      "CanSellOnRagfair": false,
+      "Slots": []
+    },
+    "locales": {
+      "en": {
+        "name": "Shaw Concepts BRAIN helmet counterweight pouch",
+        "shortName": "BRAIN",
+        "description": "Balance, Retention and Anchoring Integrated Node: a pouch for the back of a helmet, held on by hook tape, the helmet's screws and shock cord. Filled with weights, it balances the night vision hanging off the front, so your head turns as freely as it does without goggles and your neck tires more slowly."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false,
+    "modSlot": [],
+    "addtoBots": false,
+    "addtoTraders": false,
+    "traders": {},
+    "fleaPriceRoubles": 12000,
+    "handbookPriceRoubles": 9500,
+    "addtoStaticLootContainers": false,
+    "staticLootContainers": [],
+    "addtoItemBlacklist": true,
+    "addWeaponPreset": false,
+    "weaponPresets": []
+  },
+  "6b2ff1a3c05d7e4b92681fa5": { // AN/PVS-31A battery pack; goes in the mod_counterweight slot
+    "itemTplToClone": "5a16b8a9fcdbcb00165aa6ca", // Norotos Titanium Advanced Tactical Mount (base game)
+    "parentId": "55818b224bdc2dde698b456f",
+    "handbookParentId": "5b5f749986f774094242f199",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Headwear/helmets/attachments/helmet_pvs31a_battery_pack.bundle",
+        "rcid": ""
+      },
+      "Name": "helmet_pvs31a_battery_pack",
+      "ShortName": "PVS-31 Batt",
+      "Weight": 0.205, // 7.23 oz with four AA batteries
+      "Width": 1,
+      "Height": 1,
+      "ConflictingItems": [],
+      "CanRequireOnRagfair": false,
+      "CanSellOnRagfair": false,
+      "Slots": []
+    },
+    "locales": {
+      "en": {
+        "name": "L3Harris AN/PVS-31A helmet battery pack",
+        "shortName": "PVS-31 Batt",
+        "description": "Remote battery pack for the AN/PVS-31A and GPNVG-18, worn on the back of the helmet with its cable run forward to the goggles. Holds four AA batteries. Its weight also balances the night vision hanging off the front, so your head turns as freely as it does without goggles and your neck tires more slowly."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false,
+    "modSlot": [],
+    "addtoBots": false,
+    "addtoTraders": false,
+    "traders": {},
+    "fleaPriceRoubles": 37500,
+    "handbookPriceRoubles": 30000,
+    "addtoStaticLootContainers": false,
+    "staticLootContainers": [],
+    "addtoItemBlacklist": true,
+    "addWeaponPreset": false,
+    "weaponPresets": []
+  },
+  "6b2ff24d81c6a7530e9b4d16": { // CORE Survival HEL-STAR 6 (HS-640-01) strobe; goes in the mod_strobe slot. The client flashes it (HelmetStrobe)
+    "itemTplToClone": "626becf9582c3e319310b837", // Insight WMX200 (base game)
+    "parentId": "55818b164bdc2ddc698b456c",
+    "handbookParentId": "5b5f73ab86f774094242f195",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Headwear/helmets/attachments/helmet_helstar6_strobe.bundle",
+        "rcid": ""
+      },
+      "Name": "helmet_helstar6_strobe",
+      "ShortName": "HEL-STAR 6",
+      "Weight": 0.09, // estimate; the maker gives no weight
+      "Width": 1,
+      "Height": 1,
+      "Ergonomics": 0,
+      "ModesCount": 4, // green, green + white flash, IR flash, IR flash bright
+      "ConflictingItems": [],
+      "CanRequireOnRagfair": false,
+      "CanSellOnRagfair": false,
+      "Slots": []
+    },
+    "locales": {
+      "en": {
+        "name": "CORE Survival HEL-STAR 6 Gen III helmet marker light",
+        "shortName": "HEL-STAR 6",
+        "description": "Helmet-mounted marker light (HS-640-01) for identification and signalling. Four functions: green steady, green steady with a white flash, infrared flash and bright infrared flash, at 60 flashes a minute. The infrared can only be seen through night vision. Runs on a single CR123."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false,
+    "modSlot": [],
+    "addtoBots": false,
+    "addtoTraders": false,
+    "traders": {},
+    "fleaPriceRoubles": 21000,
+    "handbookPriceRoubles": 16800,
+    "addtoStaticLootContainers": false,
+    "staticLootContainers": [],
+    "addtoItemBlacklist": true,
+    "addWeaponPreset": false,
+    "weaponPresets": []
+  },
+  "6b2ff3b79ad2c84e16f5073b": { // SureFire M300V on a helmet rail arm; goes in the mod_flashlight slot
+    "itemTplToClone": "626becf9582c3e319310b837", // Insight WMX200 (base game)
+    "parentId": "55818b164bdc2ddc698b456c",
+    "handbookParentId": "5b5f73ab86f774094242f195",
+    "overrideProperties": {
+      "Prefab": {
+        "path": "Headwear/helmets/attachments/helmet_surefire_m300v.bundle",
+        "rcid": ""
+      },
+      "Name": "helmet_surefire_m300v",
+      "ShortName": "M300V",
+      "Weight": 0.165, // 4.8 oz with its battery, and an estimate for the arm
+      "Width": 1,
+      "Height": 1,
+      "Ergonomics": 0,
+      "ModesCount": 2, // white, IR
+      "ConflictingItems": [],
+      "CanRequireOnRagfair": false,
+      "CanSellOnRagfair": false,
+      "Slots": []
+    },
+    "locales": {
+      "en": {
+        "name": "SureFire M300V Vampire helmet light",
+        "shortName": "M300V",
+        "description": "SureFire's compact Scout Light with the Vampire bezel, on an arm that clamps to a helmet's side rail. Turning the bezel switches between 250 lumens of white light and infrared, which can only be seen through night vision. Runs on a single 123A."
+      }
+    },
+    "addtoInventorySlots": [],
+    "addtoModSlots": false,
+    "modSlot": [],
+    "addtoBots": false,
+    "addtoTraders": false,
+    "traders": {},
+    "fleaPriceRoubles": 56000,
+    "handbookPriceRoubles": 44800,
+    "addtoStaticLootContainers": false,
+    "staticLootContainers": [],
+    "addtoItemBlacklist": true,
+    "addWeaponPreset": false,
+    "weaponPresets": []
   }
 }

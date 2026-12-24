@@ -7,14 +7,8 @@ using Newtonsoft.Json;
 
 namespace WTT_CAG.Client.Core.HelmetAccessories;
 
-// Durable per-helmet accessory poses.
-//
-// Loaded once per plugin session into an immutable snapshot. Reads never touch disk. Commit and
-// Remove build a new snapshot, write it to a staging file next to the destination, re-read and
-// validate that file, then swap it in atomically; the previous file is kept as ".bak". The
-// in-memory snapshot only changes after the write succeeds, so a failed write keeps the old data.
-//
-// Main thread only (all callers are Unity callbacks).
+// Saved accessory poses per helmet, loaded once. A save is written to a staging file, checked and swapped in, with the
+// old file kept as ".bak"; memory only changes after that succeeds. Main thread only.
 public static class AccessoryPoseStore
 {
     public const int SchemaVersion = 1;

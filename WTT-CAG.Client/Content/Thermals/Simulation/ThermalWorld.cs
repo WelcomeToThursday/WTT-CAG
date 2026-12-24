@@ -1,6 +1,4 @@
-using System;
 using System.Globalization;
-using System.Reflection;
 using BepInEx.Configuration;
 using Comfort.Common;
 using EFT;
@@ -11,24 +9,9 @@ using WTT_CAG.Client.Core.Thermal;
 
 namespace WTT_CAG.Client.Content.Thermals.Simulation;
 
-// The environment side of the thermal model: air temperature, sun, sky, stored heat, wetness and the
-// air between sensor and target. Worked out once per frame from the game's time of day (TOD_Sky) and
-// weather (WeatherController), and handed to ThermalScene.shader as a few global vectors.
-//
-// Season (GameWorld.SeasonsController): the game's weather temperature doesn't follow the season, so
-// each season sets the air temperature (mean and day/night swing). The game's sun runs a summer path
-// all year; with RealSun on (the default) it follows the season's real path, and only snow's
-// reflectance cuts the heating further. With it off, each season also scales how strongly the sun
-// heats. Snow on the ground (winter, early spring) can't be above 0 C.
-//
-//   surface C  = air + absorbed x (sun gain x facing the sun x lit + stored heat) - sky cooling x sky seen
-//                (green surfaces - leaves, grass - absorb a third as much: they sweat the heat off)
-//   wet        pulls surfaces towards air temperature (evaporation)
-//   seen C     = emissivity x surface + (1 - emissivity) x what the surface mirrors (sky or air)
-//   at range   = air + (seen - air) x exp(-distance x extinction)
-//
-// Bodies, gear, barrels and blood come from ThermalHeatLayer / ThermalBloodHeat, which also read the
-// air temperature from here.
+// The environment side of the thermal model (air, sun, sky, stored heat, wetness), worked out once a frame from the
+// game's time and weather. The season sets the air temperature, because the game's own doesn't follow it.
+// The surface formula is in ThermalScene.shader.
 internal static class ThermalWorld
 {
     // ── Release settings (F12 > Thermal), bound by ThermalConfigSection ─────
@@ -71,6 +54,7 @@ internal static class ThermalWorld
     public static readonly ThermalSetting<float> FusedGainSeconds = new() { Default = 2f };
     public static readonly ThermalSetting<float> SkyGainWeight = new() { Default = 0.05f };
     public static readonly ThermalSetting<bool> FixedRange = new() { Default = false };
+    public static readonly ThermalSetting<int> HolosunSensorColumns = new() { Default = 256 };
     public static readonly ThermalSetting<bool> HolosunFixedRange = new() { Default = true };
 
     public static bool Active => (Enabled?.Value ?? true) && ThermalAssets.SceneReady;
@@ -168,10 +152,6 @@ internal static class ThermalWorld
     private static readonly int SunId = Shader.PropertyToID("_WttSun");
     private static readonly int SkyId = Shader.PropertyToID("_WttSky");
     private static readonly int ModelId = Shader.PropertyToID("_WttModel");
-
-    // Weather temperature, if this game build's weather curve has one (read by name).
-    private static Type? _curveType;
-    private static Func<object, float>? _curveTemperature;
 
     // Weather, sun and stored heat change slowly: worked out four times a second, and only while a
     // thermal camera is rendering (CagThermalCamera calls this), so it costs nothing otherwise.
@@ -283,9 +263,9 @@ internal static class ThermalWorld
         _fog = Mathf.Max(0f, curve.Fog);
         _wind = curve.Wind.magnitude;
 
-        if (UseWeatherTemperature.Value && TryWeatherTemperature(curve, out var celsius))
+        if (UseWeatherTemperature.Value)
         {
-            AirC = celsius;
+            AirC = Mathf.Clamp(curve.Temperature, -60f, 60f);
             _airSource = "weather";
         }
         else
@@ -317,49 +297,6 @@ internal static class ThermalWorld
     private static float Diurnal(float mean, float swing)
     {
         return mean + swing * 0.5f * Mathf.Cos((_hour - 15f) / 24f * 2f * Mathf.PI) * (1f - 0.6f * _cloud01);
-    }
-
-    private static bool TryWeatherTemperature(object curve, out float celsius)
-    {
-        celsius = 0f;
-
-        var type = curve.GetType();
-
-        if (type != _curveType)
-        {
-            _curveType = type;
-            _curveTemperature = null;
-
-            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-            var property = type.GetProperty("Temperature", flags);
-            var field = property == null ? type.GetField("Temperature", flags) : null;
-
-            if (property != null && property.PropertyType == typeof(float) && property.CanRead)
-            {
-                _curveTemperature = o => (float)property.GetValue(o);
-            }
-            else if (field != null && field.FieldType == typeof(float))
-            {
-                _curveTemperature = o => (float)field.GetValue(o);
-            }
-
-            CagLog.Info(_curveTemperature != null
-                ? $"[WTT-CAG] Thermal model: air temperature from the weather ({type.Name}.Temperature)."
-                : $"[WTT-CAG] Thermal model: the weather ({type.Name}) has no temperature - using the Air Temperature setting with a day/night swing.");
-        }
-
-        if (_curveTemperature == null) { return false; }
-
-        try
-        {
-            celsius = _curveTemperature(curve);
-            return !float.IsNaN(celsius) && celsius > -60f && celsius < 60f;
-        }
-        catch
-        {
-            _curveTemperature = null;
-            return false;
-        }
     }
 
     // ── Diurnal memory ──────────────────────────────────────────────────────

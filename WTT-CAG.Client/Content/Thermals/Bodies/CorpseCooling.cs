@@ -21,22 +21,17 @@ public class CorpseCooling : MonoBehaviour
     private Player? _player;
     private float _celsius;
     private float _lastStep;
-    private float _nextUpdate;
 
     private void Awake()
     {
         _player = GetComponent<Player>();
         _celsius = _player ? _player!.HealthController.Temperature.Current : 36.6f;
         _lastStep = Time.time;
-        _nextUpdate = Time.time + UpdateIntervalSeconds;
+        InvokeRepeating(nameof(Cool), UpdateIntervalSeconds, UpdateIntervalSeconds);
     }
 
-    private void Update()
+    private void Cool()
     {
-        if (Time.time < _nextUpdate) { return; }
-
-        _nextUpdate = Time.time + UpdateIntervalSeconds;
-
         if (!_player || _player!.PlayerBody == null)
         {
             Destroy(this);

@@ -1,5 +1,7 @@
 {
+  "mod_counterweight": "Counterweight",
   "mod_cover": "Cover",
+  "mod_strobe": "Strobe",
   "69eccbae0764116786033c2e description": "A Canadian PMC of unknown allegiance who split from his section during the Blue Fire. Now hiding along the Shoreline, he mostly deals in imported tactical equipment, scavenged from USEC shipping containers or RUAF supply caches.",
   "69eccbae0764116786033c2e fullName": "Christian Thierry Wiseman",
   "69eccbae0764116786033c2e firstName": "Christian",
@@ -806,6 +808,9 @@
   "b0b2840b9daf26136be3884c Name": "Holosun DRS-TH Thermal Sight",
   "b0b2840b9daf26136be3884c ShortName": "DRS-TH",
   "b0b2840b9daf26136be3884c Description": "The DRS-TH combines a high-performance LED red dot sight with integrated thermal imaging to deliver enhanced target detection in any lighting condition.\nDesigned for professional and field use, it overlays real-time thermal data within a familiar red dot sight picture for faster identification and engagement.",
+  "6b2de41c7a90f35bd8c6e215 Name": "Holosun DRS-NV Night Vision Sight",
+  "6b2de41c7a90f35bd8c6e215 ShortName": "DRS-NV",
+  "6b2de41c7a90f35bd8c6e215 Description": "The DRS-NV combines a high-performance LED red dot sight with a digital night vision camera. Its 1920x1080 sensor is shown on a 1024x768 display over the view through the window, with 2x, 4x and 8x digital zoom.\nOn very dark nights the camera needs infrared light from a laser or an illuminator.",
   "6b1065ce1b1810edb98edebf Name": "One-hole balaclava (A-TACS FG)",
   "6b1065ce1b1810edb98edebf ShortName": "Balaclava",
   "6b1065ce1b1810edb98edebf Description": "A one-hole balaclava with a single opening for the eyes and no mouth opening, leaving only the eyes exposed. A-TACS FG version.",

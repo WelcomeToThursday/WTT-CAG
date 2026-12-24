@@ -11,33 +11,9 @@ using WTT_CAG.Client.Core.Thermal;
 
 namespace WTT_CAG.Client.Content.Ground;
 
-// Every player's footprints, kept once and drawn twice: as a visible print in the ground (FootprintDecals)
-// and as a temperature difference in thermal (ThermalFootprints).
-//
-// The game has no footprints. Its decal system (AbsolutDecals) cuts a mesh out of every renderer a
-// decal touches on the CPU and appends it to a shared mesh, which is fine for the odd bullet hole but
-// would hitch at two steps a second per player. So a step is recorded where the game plays a step sound
-// (Player.PlayStepSound, and DefaultPlay for sprinting), and drawn as a screen-space decal: a box per
-// print, one instanced draw per camera, written into the G-buffer after the game's snow.
-//
-// What a print shows depends on what it was pressed into:
-//
-//   Snow    open ground facing up, while snow lies. A depression with a raised rim and a tread, a
-//           little greyer than the snow around it (wet and darker once it thaws). New snow fills it
-//           (about 4 cm an hour in heavy snowfall) and wind drifts it; with neither it lasts the raid.
-//   Leaves  terrain whose ground layer is leaf litter, in autumn. The boot pushes the leaves aside
-//           and shows the darker damp layer under them; falling leaves and wind cover it again in
-//           tens of minutes.
-//   Soil    soft terrain (earth, mud, grass) while it is wet. A dark, flattened print that dries out
-//           over half an hour; rain softens it faster.
-//   Hard    everything else (roads, floors, rock, dry ground): no visible print. Thermal still sees
-//           the boot's warmth for about a minute.
-//
-// How long ago someone passed is in the print itself: the tread softens over minutes, the edges blur,
-// and new snow or leaves fill it.
-//
-// Cost: two short raycasts per step (and one terrain lookup on terrain), a few multiplies per print
-// per frame here, then one instanced draw per camera.
+// Every player's footprints, kept once and drawn by FootprintDecals (visible) and ThermalFootprints (thermal).
+// Snow, leaf litter and wet soil take a visible print, which weather fills in or dries; hard ground only holds
+// the boot's warmth for about a minute. Version changes when a print is added, removed or ages.
 internal static class Footprints
 {
     public enum Surface { Hard, Snow, Leaves, Soil }
@@ -52,8 +28,9 @@ internal static class Footprints
         public float DepthM;          // how deep the boot sank
         public float CoverAtStep;     // Cover (snow, leaves or drying) when it was made
         public float ContactC;        // the boot's warmth left on the ground, C over the air
+        public Matrix4x4 Box;         // where its decal box is (FootprintDecals)
 
-        // Worked out each frame by Tick.
+        // Worked out by Tick.
         public float Remaining = 1f;  // 1 fresh, 0 filled in / dried out / covered
         public float Softness;        // 0 crisp tread, 1 worn smooth
     }
@@ -74,6 +51,12 @@ internal static class Footprints
     public static readonly ThermalSetting<bool> Enabled = new() { Default = true };
 
     public static readonly List<Print> Prints = new(MaxPrints);
+
+    public static int Version { get; private set; }
+
+    private const float AgeInterval = 0.25f;
+    private static float _nextAge;
+    private static float _lastAge;
 
     private static readonly Dictionary<Player, (Transform? Left, Transform? Right)> Feet = new();
     private static readonly Dictionary<Player, float> LastStep = new();
@@ -130,10 +113,13 @@ internal static class Footprints
 
         var sprinting = player.IsSprintEnabled;
 
+        var rotation = Quaternion.LookRotation(Heading(player, hit.normal), hit.normal);
+
         Prints.Add(new Print
         {
             Position = hit.point,
-            Rotation = Quaternion.LookRotation(Heading(player, hit.normal), hit.normal),
+            Rotation = rotation,
+            Box = Matrix4x4.TRS(hit.point, rotation, FootprintDecals.BoxScale),
             Time = now,
             Surface = surface,
             Left = left,
@@ -141,6 +127,8 @@ internal static class Footprints
             CoverAtStep = surface switch { Surface.Snow => _snowFillM, Surface.Leaves => _leafCover, Surface.Soil => _soilFade, _ => 0f },
             ContactC = Mathf.Clamp((SkinC(player) - AirC) * ContactShare, 0f, ContactMaxC)
         });
+
+        Version++;
     }
 
     private static void Reset(GameWorld? world)
@@ -150,8 +138,10 @@ internal static class Footprints
         Feet.Clear();
         LastStep.Clear();
         _snowFillM = _leafCover = _soilFade = _thawC_s = 0f;
-        _nextClimate = 0f;
-        _loggedTerrains.Clear();
+        _nextClimate = _nextAge = 0f;
+        _lastAge = UnityEngine.Time.time;
+        Terrains.Clear();
+        Version++;
     }
 
     // How deep a boot sinks: snow by how much lies (2-8 cm), leaf litter a couple of centimetres,
@@ -188,33 +178,38 @@ internal static class Footprints
 
     private enum Ground { None, Hard, Soft, Litter }
 
-    private static readonly HashSet<TerrainData> _loggedTerrains = new();
+    // A terrain and what its ground layers are, read once a raid.
+    private sealed class Tile
+    {
+        public Terrain Terrain = null!;
+        public TerrainData Data = null!;
+        public Vector3 Position;
+        public Vector3 Size;
+        public Ground[] Layers = [];
+    }
+
+    private static readonly List<Tile> Terrains = new();
 
     // The terrain under this point and its strongest ground layer, judged by the layer's name. None
     // when the point is not on terrain (a road mesh, a floor, a rock).
     private static Ground TerrainGround(Vector3 point)
     {
-        foreach (var terrain in Terrain.activeTerrains)
+        if (Terrains.Count == 0) { ReadTerrains(); }
+
+        foreach (var tile in Terrains)
         {
-            if (!terrain) { continue; }
+            if (!tile.Terrain) { continue; }
 
-            var data = terrain.terrainData;
-
-            if (data == null) { continue; }
-
-            var local = point - terrain.GetPosition();
-            var size = data.size;
+            var data = tile.Data;
+            var size = tile.Size;
+            var local = point - tile.Position;
 
             if (local.x < 0f || local.z < 0f || local.x > size.x || local.z > size.z) { continue; }
 
             // Standing on something built over the terrain, not the terrain itself.
-            if (Mathf.Abs(terrain.SampleHeight(point) - local.y) > 0.25f) { return Ground.None; }
+            if (Mathf.Abs(tile.Terrain.SampleHeight(point) - local.y) > 0.25f) { return Ground.None; }
 
-            var layers = data.terrainLayers;
-
-            LogLayers(data, layers);
-
-            if (layers == null || layers.Length == 0 || data.alphamapLayers == 0) { return Ground.Soft; }
+            if (tile.Layers.Length == 0 || data.alphamapLayers == 0) { return Ground.Soft; }
 
             var x = Mathf.Clamp((int)(local.x / size.x * data.alphamapWidth), 0, data.alphamapWidth - 1);
             var z = Mathf.Clamp((int)(local.z / size.z * data.alphamapHeight), 0, data.alphamapHeight - 1);
@@ -227,10 +222,33 @@ internal static class Footprints
                 if (weights[0, 0, i] > weights[0, 0, best]) { best = i; }
             }
 
-            return best < layers.Length ? GroundOf(layers[best]) : Ground.Soft;
+            return best < tile.Layers.Length ? tile.Layers[best] : Ground.Soft;
         }
 
         return Ground.None;
+    }
+
+    private static void ReadTerrains()
+    {
+        foreach (var terrain in Terrain.activeTerrains)
+        {
+            var data = terrain ? terrain.terrainData : null;
+
+            if (!data) { continue; }
+
+            var layers = data!.terrainLayers ?? [];
+
+            Terrains.Add(new Tile
+            {
+                Terrain = terrain,
+                Data = data,
+                Position = terrain.GetPosition(),
+                Size = data.size,
+                Layers = System.Array.ConvertAll(layers, GroundOf)
+            });
+
+            LogLayers(data, layers);
+        }
     }
 
     private static Ground GroundOf(TerrainLayer? layer)
@@ -258,8 +276,6 @@ internal static class Footprints
 
     private static void LogLayers(TerrainData data, TerrainLayer[]? layers)
     {
-        if (!_loggedTerrains.Add(data)) { return; }
-
         var parts = new List<string>();
 
         foreach (var layer in layers ?? [])
@@ -355,7 +371,8 @@ internal static class Footprints
 
     public static void Tick()
     {
-        if (Prints.Count == 0 && UnityEngine.Time.time < _nextClimate) { return; }
+        // The clock can run backwards between raids.
+        if (UnityEngine.Time.time < _nextAge && UnityEngine.Time.time >= _lastAge) { return; }
 
         var world = Singleton<GameWorld>.Instance;
 
@@ -363,6 +380,9 @@ internal static class Footprints
         if (world == null) { return; }
 
         var now = UnityEngine.Time.time;
+        var dt = Mathf.Max(0f, now - _lastAge);
+        _lastAge = now;
+        _nextAge = now + AgeInterval;
 
         if (now >= _nextClimate)
         {
@@ -370,7 +390,11 @@ internal static class Footprints
             ReadClimate(world);
         }
 
-        Integrate(UnityEngine.Time.deltaTime);
+        Integrate(dt);
+
+        if (Prints.Count == 0) { return; }
+
+        Version++;
 
         for (var i = Prints.Count - 1; i >= 0; i--)
         {

@@ -17,44 +17,13 @@ namespace WTTClothingAndGear.Utilities;
 public class BaseGameItemEdits(
     ISptLogger<BaseGameItemEdits> logger,
     TemplateTable templateTable,
-    SlotHelper slotHelper,
-    TradersTable tradersTable
+    SlotHelper slotHelper
 ):IOnLoad
 {
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
         EditFilters();
-        RemoveTraderOffers("54cb50c76803fa8b248b4571", "67506ca81f18589016006aa6"); // Prapor's PNV-57E barter: TraderHoser sells it for cash
         return Task.CompletedTask;
-    }
-
-    // Takes every offer of an item, with whatever is attached to it, out of a trader's stock.
-    private void RemoveTraderOffers(string traderId, string itemTpl)
-    {
-        if (!tradersTable.TryGetValue(traderId, out var trader) || trader.Assort?.Items == null)
-        {
-            logger.Warning($"[WTT-CAG] Trader {traderId} not found - its offers of {itemTpl} stay.");
-            return;
-        }
-
-        var assort = trader.Assort;
-        var removed = assort.Items.Where(item => item.Template == itemTpl && item.ParentId == "hideout").Select(item => item.Id.ToString()).ToHashSet();
-
-        foreach (var id in removed)
-        {
-            assort.BarterScheme?.Remove(id);
-            assort.LoyalLevelItems?.Remove(id);
-        }
-
-        // The offer itself, then its attachments down the tree.
-        for (var before = -1; before != removed.Count;)
-        {
-            before = removed.Count;
-            removed.UnionWith(assort.Items.Where(item => item.ParentId != null && removed.Contains(item.ParentId)).Select(item => item.Id.ToString()));
-        }
-
-        assort.Items = assort.Items.Where(item => !removed.Contains(item.Id.ToString())).ToList();
-        logger.Info($"[WTT-CAG] Removed {removed.Count} item(s) of {itemTpl} offers from trader {traderId}.");
     }
 
     private void EditFilters()
@@ -225,24 +194,52 @@ public class BaseGameItemEdits(
     }
 }
 
-// The base-game goggles whose bundles CAG replaces with versions that have a slot in front of each
-// tube, and what those slots take. Real-world fitment:
-//   Tarsier Eclipse  friction-fits the objective barrels of the GPNVG-18, Armasight N-15, PVS-14
-//                    and PVS-31A (and the PVS-14 of the SkeetIR combo, in goggles.jsonc).
-//   ECOTI brackets   PVS-31 bracket on the PVS-31A and the GPNVG-18 (Safran's L3 BNVD bracket is
-//                    sold for both), PVS-14 bracket on the PVS-14 and the N-15, PNV-57 bracket on the
-//                    PNV-57E and PNV-10T bracket on the PNV-10T (both custom adapter bands).
-// One item per tube slot, so a tube has either a Tarsier or an ECOTI, never both.
-//
-// Slot names are the slot transforms in the replacement bundles (mod_mount_000... per tube; the
-// PNV-10T's and PVS-14's single tube is mod_mount).
-//
-// A goggle whose replacement bundle isn't in the mod yet (in bundles\ and in bundles.json) is left as
-// it is: slots on a model without the slot transforms would have nothing to attach to.
-//
-// Runs last (PostLoad), after the mods' own items are made, so goggles cloned from these
-// (F-PANO from the GPNVG, DTNVS from the PNV-10T, PVS-21 from the N-15) don't inherit the tube
-// slots or the replaced bundles.
+// Every helmet that takes night vision gets slots for a counterweight on the back, a strobe on top and a light on the
+// side. The helmet models have no place for them; the client adds one (HelmetSlotBonePatch). After the mods' own
+// helmets are made.
+[Injectable(typePriority: OnLoadOrder.PostLoad + 1)]
+public class HelmetAccessorySlots(
+    ISptLogger<HelmetAccessorySlots> logger,
+    TemplateTable templateTable,
+    SlotHelper slotHelper
+) : IOnLoad
+{
+    private const string Headwear = "5a341c4086f77401f2541505";
+    private const string SlotProto = "55d30c4c4bdc2db4468b457e";
+
+    private static readonly (string Slot, string[] Fits)[] Slots =
+    [
+        ("mod_counterweight", ["6b2f1a7c94d3e05b68c2a917", "6b2ff1a3c05d7e4b92681fa5"]), // Shaw BRAIN pouch, PVS-31A battery pack
+        ("mod_strobe", ["6b2ff24d81c6a7530e9b4d16"]),                                    // HEL-STAR 6
+        ("mod_flashlight", ["6b2ff3b79ad2c84e16f5073b"])                                 // SureFire M300V
+    ];
+
+    public Task OnLoadAsync(CancellationToken cancellationToken)
+    {
+        var count = 0;
+
+        foreach (var (_, item) in templateTable.Items)
+        {
+            if (item.Parent != Headwear || item.Properties?.Slots?.Any(slot => slot.Name == "mod_nvg") != true) { continue; }
+
+            foreach (var (slot, fits) in Slots)
+            {
+                slotHelper.EnsureSlot(item, slot, SlotProto);
+
+                foreach (var fit in fits) { slotHelper.AddIdsToNamedSlot(item, slot, fit); }
+            }
+
+            count++;
+        }
+
+        logger.Info($"[WTT-CAG] Counterweight, strobe and light slots on {count} helmets.");
+        return Task.CompletedTask;
+    }
+}
+
+// Base-game goggles whose bundles CAG replaces with ones that have a slot per tube, and what fits those slots in reality.
+// A goggle whose replacement bundle isn't in the mod is left alone. Runs last (PostLoad), so goggles cloned
+// from these don't inherit the slots or bundles.
 [Injectable(typePriority: OnLoadOrder.PostLoad + 1)]
 public class BaseGameGoggleEdits(
     ISptLogger<BaseGameGoggleEdits> logger,

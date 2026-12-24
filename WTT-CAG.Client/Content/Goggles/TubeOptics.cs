@@ -9,16 +9,9 @@ using NightVisionEffect = BSG.CameraEffects.NightVision;
 
 namespace WTT_CAG.Client.Content.Goggles;
 
-// Optics in front of the goggle's objectives. For now the Tarsier Eclipse iris: it cuts the light each
-// tube receives before the tube amplifies it, so Borkel's auto gain, bloom and noise respond on their
-// own, and a smaller opening keeps closer objects sharp.
-//
-// Only runs when Borkel's Realistic NVGs passed the startup check (BorkelNvg.Available).
-//   - With his external API, Tick hands him each tube's transmission and relative aperture every
-//     frame, and he applies both inside his own effect. No command buffer of CAG's is involved.
-//   - With an older version, this component sits on the head camera (the one carrying the game's
-//     NightVision) while the goggle is on and a tube has an iris, and darkens each tube's area of
-//     the frame before his pass runs, in CAG's own command buffer. No focus change in that case.
+// The Tarsier Eclipse iris: cuts the light a tube receives, and a smaller opening keeps closer objects sharp.
+// Borkel's external API applies it inside his effect. With an older version of his mod, CAG darkens each
+// tube's area of the frame before his pass instead, without the focus change.
 [RequireComponent(typeof(Camera))]
 internal sealed class TubeOptics : MonoBehaviour
 {

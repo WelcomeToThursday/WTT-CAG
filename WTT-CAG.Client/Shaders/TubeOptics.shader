@@ -1,10 +1,5 @@
-// Effects applied in front of a night vision tube's objective, before the tube (Borkel's renderer, or
-// the game's NightVision) sees the image. Drawn onto the head camera at BeforeImageEffects.
-//
-// Tubes are circles in screen space (TubeOptics.cs fills them from Borkel's lens layout):
-//   _WttTube[k] = (centre u, centre v, radius in screen heights, enabled)
-// Where tubes overlap (binocular and the inner pair of a quad share one fused view), the eye sees
-// the average of them, so each effect is weighted over every tube that covers the pixel.
+// Effects in front of a tube's objective, drawn before the tube sees the image.
+// _WttTube[k] = (centre u, centre v, radius in screen heights, enabled). Overlapping tubes are averaged.
 Shader "Hidden/WTT-CAG/TubeOptics"
 {
     Properties

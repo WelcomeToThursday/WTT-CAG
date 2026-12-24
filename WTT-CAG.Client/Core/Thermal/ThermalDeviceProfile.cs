@@ -134,8 +134,8 @@ public class ThermalDeviceProfile(string name, string templateId)
     public readonly ThermalSetting<float> ContourFadeMin = new();
     public readonly ThermalSetting<float> ContourContrastGain = new();
 
-    // Faint thermal cue in the other eye's tube (SkeetIR on the right PVS-14). Rectangle in HUD canvas
-    // units like the main rectangle; opacity is this ratio of the main zone's Opacity.
+    // The thermal as the other eye sees it, much dimmer. Rectangle in HUD canvas units like the main one;
+    // opacity is this ratio of the main zone's Opacity.
     public readonly ThermalSetting<bool> RightCueEnabled = new();
     public readonly ThermalSetting<float> RightCueOpacityRatio = new();
     public readonly ThermalSetting<float> RightCueRectWidth = new();

@@ -12,13 +12,8 @@ using WTT_CAG.Client.Core;
 
 namespace WTT_CAG.Client.Content.Thermals.Fusion;
 
-// Instantiates a HUD prefab and renders it into a texture.
-//
-//   Fused goggles  a screen-sized texture, drawn over the view as the device overlay.
-//   ECOTI          a square texture the size of its round display: the circle touches the canvas's sides.
-//   Holosun        a 4:3 texture, the sight's own screen (HolosunHud).
-//
-// The canvas is always 1080 units tall. Elements are found by name; any of them can be left out.
+// Renders a HUD prefab into a texture: screen-sized for fused goggles, square for the ECOTI, 4:3 for the Holosuns.
+// The canvas is always 1080 units tall. Elements are found by name and any can be left out.
 public class FusionThermalHud : MonoBehaviour
 {
     private const string CameraObjectName = "WTT_CAG_FusionThermalHudCamera";
@@ -30,10 +25,16 @@ public class FusionThermalHud : MonoBehaviour
 
     private const float DepthOffset = -20f;
 
+    // Each display is parked on its own, out of the others' cameras.
+    private static int _displays;
+
     private const float TapeStartHeading = 26f;
 
     private const float SlowUpdateInterval = 0.25f;
     private const float RtaScanInterval = 1f;
+
+    // How long the ECOTI shows its mode and battery after the mode key.
+    private const float ModeShownSeconds = 3f;
 
     private const string BlankClock = "--:--:--";
 
@@ -78,6 +79,9 @@ public class FusionThermalHud : MonoBehaviour
     private bool _visible = true;
     private bool _dirty = true;
     private Graphic? _packetLoss;
+    private Graphic? _battery;
+    private bool _modeShown = true;
+    private float _modeShownFor = float.NegativeInfinity;
 
     private float _lastTapeHeading = float.NaN;
     private int _lastHeadingDegrees = -1;
@@ -126,7 +130,7 @@ public class FusionThermalHud : MonoBehaviour
         if (!prefab) { return null; }
 
         var go = new GameObject($"WTT_CAG_{prefabName}Camera");
-        go.transform.position = ParkedPosition + Vector3.right * 100f;
+        go.transform.position = ParkedPosition + Vector3.right * (100f * ++_displays);
 
         var self = go.AddComponent<FusionThermalHud>();
         self._hostCamera = hostCamera;
@@ -198,6 +202,7 @@ public class FusionThermalHud : MonoBehaviour
         _runTime = Find<Text>(instance, "RunTime");
         _zoom = Find<Text>(instance, "Zoom");
         _packetLoss = Find<Graphic>(instance, "PacketLoss");
+        _battery = Find<Graphic>(instance, "Battery");
 
         if (_packetLoss) { _packetLoss!.enabled = false; }
 
@@ -298,12 +303,38 @@ public class FusionThermalHud : MonoBehaviour
         ApplyPlacement();
         UpdateCompass();
         UpdatePacketLoss();
+        UpdateModeFlash();
 
         if (Time.unscaledTime >= _nextSlowUpdate) { SlowUpdate(); }
 
         // Render this frame only if something drawn on the HUD changed.
         _hudCamera!.enabled = _dirty;
         _dirty = false;
+    }
+
+    // The ECOTI only shows its mode and battery for a moment after the mode key.
+    private void UpdateModeFlash()
+    {
+        if (Profile is not { ProjectsIntoTube: true }) { return; }
+
+        var changedAt = FusionThermalState.ModeChangedAt;
+
+        // The new mode's name straight away, not at the next slow update.
+        if (changedAt != _modeShownFor)
+        {
+            _modeShownFor = changedAt;
+            _nextSlowUpdate = 0f;
+        }
+
+        var show = Time.unscaledTime - changedAt < ModeShownSeconds;
+
+        if (show == _modeShown) { return; }
+
+        _modeShown = show;
+        _dirty = true;
+
+        if (_mode) { _mode!.enabled = show; }
+        if (_battery) { _battery!.enabled = show; }
     }
 
     private void SlowUpdate()
@@ -324,7 +355,7 @@ public class FusionThermalHud : MonoBehaviour
             if (_zoomText != null) { SetText(_zoom, _zoomText()); }
         }
 
-        if (Time.unscaledTime >= _nextRtaScan)
+        if (_rtaStatus && Time.unscaledTime >= _nextRtaScan)
         {
             _nextRtaScan = Time.unscaledTime + RtaScanInterval;
             _rtaLinked = IsCarryingRtaSight();
@@ -356,7 +387,7 @@ public class FusionThermalHud : MonoBehaviour
         if (degrees == _lastHeadingDegrees) { return; }
 
         _lastHeadingDegrees = degrees;
-        SetText(_heading, $"{degrees}\u00b0 M");
+        SetText(_heading, Profile is { ProjectsIntoTube: true } ? $"{degrees}\u00b0" : $"{degrees}\u00b0 M");
     }
 
     private void ApplyPlacement()

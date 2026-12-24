@@ -8,42 +8,30 @@ using WTT_CAG.Client.Core.Compat;
 
 namespace WTT_CAG.Client.Content.Goggles;
 
-// The worn goggle's own optics, from the real goggle's measurements, handed to Borkel's renderer
-// through his external API (version 2). Nothing is drawn by CAG.
-//
-//   Objective offset   where each tube's objective sits relative to the eye it serves. A goggle whose
-//                      objectives aren't in line with its eyepieces shows each eye the view from its
-//                      objective: near things shift in the tube's image, while the direct view (and
-//                      the rifle's sights in it) stays where the eye is.
-//   See-through        the eyepiece's combiner passes part of the direct view and adds the tube's
-//                      image on top, so the tube's image only stands out while the scene is dark.
-//   Bright cutoff      the tube's bright-light protection shuts it off in bright light; through a
-//                      see-through eyepiece the direct view is what's left.
-//
-// Tube indices follow Borkel's layout: monocular 0; binocular 0 left, 1 right; quad 0 outer left to
-// 3 outer right.
+// The worn goggle's real optics (objective offsets, see-through eyepieces, bright cutoff), handed to Borkel's
+// renderer through his external API, version 2. Tubes: binocular 0 left, 1 right; quad 0 to 3, left to right.
 internal static class GoggleGeometry
 {
-    private sealed class Optics(string name, Vector3[] objectives, float seeThrough, float brightCutoff)
+    private sealed class Optics(string name, Vector3[] objectives, float seeThrough, Color filter, float brightCutoff)
     {
         public readonly string Name = name;
         public readonly Vector3[] Objectives = objectives;   // metres, view space: x right, y up, z forward
         public readonly float SeeThrough = seeThrough;       // share of the direct view the eyepiece passes
+        public readonly Color Filter = filter;               // colour the eyepiece passes, linear
         public readonly float BrightCutoff = brightCutoff;   // 0 = none (see Borkel's SetLensSeeThrough)
     }
 
     private static readonly Dictionary<string, Optics> ByTemplate = new()
     {
-        // Steiner AN/PVS-21 LPNVG. Folded optics: eyepieces 60 mm apart, objectives 90 mm apart and
-        // 40 mm below the eyepieces (centre to centre), so each objective sits 15 mm further out
-        // than its eye and 40 mm lower. See-through eyepieces; the combiner's share is not published,
-        // so half (a plain 50/50 beam splitter). The tube cuts out once the scene is past what its
-        // gain control can turn down.
+        // Steiner AN/PVS-21: eyepieces 60 mm apart, objectives 90 mm apart and 40 mm lower. The ruby filter's
+        // colour is from photos taken through a real one, softened a little; how much light it passes is set by eye. The
+        // tube fades out from a lit room, where owners see both pictures, to daylight, where only the direct view is left.
         ["6b2593ad6b2ffc768a547048"] = new Optics(
             "AN/PVS-21",
             [new Vector3(-0.015f, -0.04f, 0f), new Vector3(0.015f, -0.04f, 0f)],
-            seeThrough: 0.5f,
-            brightCutoff: 1f),
+            seeThrough: 0.8f,
+            filter: new Color(1f, 0.26f, 0.4f),
+            brightCutoff: 0.25f),
     };
 
     private static readonly object Owner = new();
@@ -84,6 +72,7 @@ internal static class GoggleGeometry
             BorkelNvg.SetLensSeeThrough(renderer!, Owner, tube, optics.SeeThrough, optics.BrightCutoff);
         }
 
+        BorkelNvg.SetSeeThroughTint(renderer!, Owner, optics.Filter);
         Log(optics, templateId!, renderer!);
     }
 
@@ -97,7 +86,7 @@ internal static class GoggleGeometry
     }
 
     // Borkel's renderer on the head camera, while the goggle is down and he is drawing.
-    private static Component? HeadRenderer()
+    public static Component? HeadRenderer()
     {
         var manager = CameraManager.Instance;
         var nightVision = manager != null ? manager.NightVision : null;

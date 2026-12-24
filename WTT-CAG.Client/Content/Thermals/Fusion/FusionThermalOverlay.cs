@@ -1,5 +1,5 @@
-using System.Reflection;
 using BSG.CameraEffects;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.Rendering;
 using WTT_CAG.Client.Config;
@@ -10,14 +10,8 @@ using WTT_CAG.Client.Core.Thermal;
 
 namespace WTT_CAG.Client.Content.Thermals.Fusion;
 
-// Composite on the FPS camera itself. Two ways:
-//   - Display path (Borkel's NVGs with its external API, and the setting on): the composite is
-//     written into a texture before image effects, and handed to Borkel's renderer as a
-//     rear-projection display. He combines it after his tube, the way the real fused goggles show
-//     their thermal: own colour, not amplified, seen through the same eyepiece.
-//   - Overlay path (everything else): blended over the finished frame after image effects, unless
-//     the overlay camera owns the composite (upscaling).
-// The command buffer is only attached while drawing.
+// Composites the goggle's thermal and HUD on the FPS camera: as a rear-projection display inside Borkel's renderer
+// when his API is there, otherwise blended over the finished frame (or by the overlay camera when upscaling).
 public class FusionThermalOverlay : MonoBehaviour
 {
     public Material? OverlayMaterial;
@@ -30,10 +24,7 @@ public class FusionThermalOverlay : MonoBehaviour
     private Camera? _camera;
     private CommandBuffer? _commandBuffer;
 
-    private static readonly FieldInfo? _ssaaField = FindSSAAField();
-
-    private static MethodInfo? _getRtIdentifier;
-    private static bool _rtIdentifierLookupFailed;
+    private static readonly AccessTools.FieldRef<NightVision, SSAA>? SsaaField = GameField.Ref<NightVision, SSAA>("_ssaa");
 
     // Borkel's API keeps values per owner; this one is the fused goggles' display.
     private static readonly object DisplayOwner = new();
@@ -46,13 +37,6 @@ public class FusionThermalOverlay : MonoBehaviour
     private bool _attached;
     private CameraEvent _attachedEvent;
     private bool _usingSSAATarget;
-
-    private static FieldInfo? FindSSAAField()
-    {
-        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
-
-        return typeof(NightVision).GetField("_ssaa", flags) ?? typeof(NightVision).GetField("ssaa_0", flags);
-    }
 
     private void Awake()
     {
@@ -113,7 +97,7 @@ public class FusionThermalOverlay : MonoBehaviour
 
         if (!OverlayMaterial || !HostNVG || !HostNVG!.On)
         {
-            LogStateOnce($"Idle - material: {OverlayMaterial} host: {HostNVG} on: {HostNVG?.On}");
+            LogStateOnce("Idle - no material, or the night vision is off.");
             return;
         }
 
@@ -149,7 +133,7 @@ public class FusionThermalOverlay : MonoBehaviour
 
         _commandBuffer.Blit(Texture2D.blackTexture, target, OverlayMaterial, pass);
 
-        LogStateOnce($"Compositing - event: AfterImageEffects ssaaTarget: {_usingSSAATarget} zoneRt: {FusionThermalZoneCamera.Instance?.ThermalTexture != null}");
+        LogStateOnce(_usingSSAATarget ? "Compositing - after image effects, into the supersampled target." : "Compositing - after image effects.");
     }
 
     // Borkel's renderer, when this frame's composite should go to him as a display: his API is
@@ -157,7 +141,7 @@ public class FusionThermalOverlay : MonoBehaviour
     // enabled, and his renderer is drawing this camera.
     private Component? DisplayRendererThisFrame()
     {
-        if (!BorkelNvg.Api || FusedDisplaySetting() != true) { return null; }
+        if (!BorkelNvg.Api || !FusedDisplayOn) { return null; }
         if (ThermalAssets.FusionDisplayPass < 0 || !OverlayMaterial || !_camera) { return null; }
         if (!HostNVG || !HostNVG!.On) { return null; }
 
@@ -171,10 +155,8 @@ public class FusionThermalOverlay : MonoBehaviour
         return renderer && BorkelNvg.ShaderHasApi(renderer!) ? renderer : null;
     }
 
-    private static bool? FusedDisplaySetting()
-    {
-        return ThermalConfigSection.FusedDisplayThroughBorkel?.Value;
-    }
+    // On unless a debug build switches it off; release builds don't bind the setting.
+    private static bool FusedDisplayOn => ThermalConfigSection.FusedDisplayThroughBorkel?.Value ?? true;
 
     private void BuildDisplay(Component renderer)
     {
@@ -208,7 +190,7 @@ public class FusionThermalOverlay : MonoBehaviour
 
         _displayRenderer = renderer;
 
-        LogStateOnce($"Compositing - display inside Borkel's night vision, {_displayTexture!.width}x{_displayTexture.height}, combiner {combiner:F2}");
+        LogStateOnce("Compositing - display inside Borkel's night vision.");
     }
 
     // Same size as the camera's render, kept between frames. ARGBHalf keeps the colours exactly as
@@ -260,39 +242,15 @@ public class FusionThermalOverlay : MonoBehaviour
     {
         _usingSSAATarget = false;
 
-        if (ThermalConfigSection.CompositeMode.Value != 0 || _ssaaField == null || !HostNVG || _rtIdentifierLookupFailed)
-        {
-            return BuiltinRenderTextureType.CameraTarget;
-        }
+        if (ThermalConfigSection.CompositeMode.Value != 0 || SsaaField == null || !HostNVG) { return BuiltinRenderTextureType.CameraTarget; }
 
-        try
-        {
-            var ssaa = _ssaaField.GetValue(HostNVG);
+        var ssaa = SsaaField(HostNVG!);
 
-            if (ssaa == null)
-            {
-                return BuiltinRenderTextureType.CameraTarget;
-            }
+        if (!ssaa) { return BuiltinRenderTextureType.CameraTarget; }
 
-            _getRtIdentifier ??= ssaa.GetType().GetMethod("GetRTIdentifier", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        _usingSSAATarget = true;
 
-            if (_getRtIdentifier == null)
-            {
-                _rtIdentifierLookupFailed = true;
-                Plugin.logger!.LogWarning("[WTT-CAG] SSAA.GetRTIdentifier not found - falling back to CameraTarget. Expect a flipped or mis-scaled composite if supersampling is enabled.");
-                return BuiltinRenderTextureType.CameraTarget;
-            }
-
-            var target = (RenderTargetIdentifier)_getRtIdentifier.Invoke(ssaa, null)!;
-
-            _usingSSAATarget = true;
-
-            return target;
-        }
-        catch
-        {
-            return BuiltinRenderTextureType.CameraTarget;
-        }
+        return ssaa.GetRTIdentifier();
     }
 
     private void LogStateOnce(string state)

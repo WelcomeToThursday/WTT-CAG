@@ -1,24 +1,6 @@
-// WTT-CAG thermal scene model. Replaces the game's heat source for every thermal device.
-//
-// The game renders thermal by switching every material to a fake "heat" colour (_ThermalVisionOn)
-// and reading that colour back. This mod leaves the scene rendering normally and works out each
-// pixel's temperature in degrees C from what the deferred G-buffer already holds:
-//
-//   GBuffer0  albedo (how much sunlight the surface absorbs) and occlusion (how much sky it sees)
-//   GBuffer1  specular colour and smoothness (metals: low emissivity, they mirror their surroundings)
-//   GBuffer2  world normal (facing the sun, facing the open sky)
-//   depth     distance (atmosphere) and sky
-//   sun shadow mask (optional, copied from the sun light)
-//
-// Bodies, worn gear, hot barrels and blood are drawn on top by HeatLayer.shader. The temperature
-// image is then stretched to the display range (auto gain) and written as a grey heat image where
-// the game's GBuffer copy used to go, so each device's own palette, noise and effects still apply.
-//
-// Passes (ThermalAssets checks the names and order):
-//   0 SCENE_HEAT  G-buffer + depth -> degrees C (RHalf)
-//   1 STATS       degrees C -> (T*w, T*T*w, w) for the mean and spread of the view (mips averaged)
-//   2 AGC         stats -> display range (low, high) in degrees C, eased over time (1x1 RGFloat)
-//   3 ENCODE      degrees C -> grey 0..1 on the display range, into the camera target
+// Thermal scene model: each pixel's temperature in degrees C, from the G-buffer, depth and sun shadows.
+// Passes, checked by ThermalAssets: 0 SCENE_HEAT, 1 STATS (mean and spread), 2 AGC (display range),
+// 3 ENCODE (grey heat image for the device's own palette).
 Shader "Thermals/ThermalScene"
 {
     Properties

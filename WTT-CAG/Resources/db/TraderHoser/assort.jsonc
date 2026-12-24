@@ -3400,6 +3400,76 @@
     },
 
     {
+      "_id": "6b2ff4c1e7093ab25d8c6f42", // PVS-31A battery pack
+      "_tpl": "6b2ff1a3c05d7e4b92681fa5",
+      "parentId": "hideout",
+      "slotId": "hideout",
+      "upd":
+      {
+        "UnlimitedCount": true,
+        "StackObjectsCount": 100,
+        "BuyRestrictionMax": 3,
+        "BuyRestrictionCurrent": 0
+      }
+    },
+
+    {
+      "_id": "6b2ff5d80a3f61c97be24d53", // HEL-STAR 6 strobe
+      "_tpl": "6b2ff24d81c6a7530e9b4d16",
+      "parentId": "hideout",
+      "slotId": "hideout",
+      "upd":
+      {
+        "UnlimitedCount": true,
+        "StackObjectsCount": 100,
+        "BuyRestrictionMax": 4,
+        "BuyRestrictionCurrent": 0
+      }
+    },
+
+    {
+      "_id": "6b2ff6e92b5074da8cf35e64", // SureFire M300V helmet light
+      "_tpl": "6b2ff3b79ad2c84e16f5073b",
+      "parentId": "hideout",
+      "slotId": "hideout",
+      "upd":
+      {
+        "UnlimitedCount": true,
+        "StackObjectsCount": 100,
+        "BuyRestrictionMax": 3,
+        "BuyRestrictionCurrent": 0
+      }
+    },
+
+    {
+      "_id": "6b2f1b20c7a64d918e35f0a2", // Shaw BRAIN counterweight pouch
+      "_tpl": "6b2f1a7c94d3e05b68c2a917",
+      "parentId": "hideout",
+      "slotId": "hideout",
+      "upd":
+      {
+        "UnlimitedCount": true,
+        "StackObjectsCount": 100,
+        "BuyRestrictionMax": 5,
+        "BuyRestrictionCurrent": 0
+      }
+    },
+
+    {
+      "_id": "6b2e07d15c48a96fe3b172d4", // Holosun DRS-NV
+      "_tpl": "6b2de41c7a90f35bd8c6e215",
+      "parentId": "hideout",
+      "slotId": "hideout",
+      "upd":
+      {
+        "UnlimitedCount": true,
+        "StackObjectsCount": 100,
+        "BuyRestrictionMax": 2,
+        "BuyRestrictionCurrent": 0
+      }
+    },
+
+    {
       "_id": "6b2cb7a64433d8c634b7aca4", // MATBOCK Tarsier Eclipse
       "_tpl": "6b269baaac05933d51e751e6",
       "parentId": "hideout",
@@ -3430,20 +3500,6 @@
     {
       "_id": "6b2c76d04e1beefdb6e84129", // ECOTI bracket - PVS-14 / N-15
       "_tpl": "6b264641136ebfb7b25064df",
-      "parentId": "hideout",
-      "slotId": "hideout",
-      "upd":
-      {
-        "UnlimitedCount": true,
-        "StackObjectsCount": 100,
-        "BuyRestrictionMax": 3,
-        "BuyRestrictionCurrent": 0
-      }
-    },
-
-    {
-      "_id": "6b2d17e5a8780f28e5abf7ff", // PNV-57E (base game; Prapor only barters it, so it vanishes when barters are hidden)
-      "_tpl": "67506ca81f18589016006aa6",
       "parentId": "hideout",
       "slotId": "hideout",
       "upd":
@@ -4723,6 +4779,15 @@
     // Safran ECOTI clip-on thermal
     "6b2c95b6cf74f0df8f61b381":  [ [ { "count": 612000,  "_tpl": "5449016a4bdc2d6f028b456f" } ] ],
 
+    // Helmet attachments
+    "6b2f1b20c7a64d918e35f0a2":  [ [ { "count": 12000,  "_tpl": "5449016a4bdc2d6f028b456f" } ] ], // Shaw BRAIN counterweight pouch
+    "6b2ff4c1e7093ab25d8c6f42":  [ [ { "count": 37500,  "_tpl": "5449016a4bdc2d6f028b456f" } ] ], // PVS-31A battery pack
+    "6b2ff5d80a3f61c97be24d53":  [ [ { "count": 21000,  "_tpl": "5449016a4bdc2d6f028b456f" } ] ], // HEL-STAR 6 strobe
+    "6b2ff6e92b5074da8cf35e64":  [ [ { "count": 56000,  "_tpl": "5449016a4bdc2d6f028b456f" } ] ], // SureFire M300V helmet light
+
+    // Holosun DRS-NV
+    "6b2e07d15c48a96fe3b172d4":  [ [ { "count": 582500,  "_tpl": "5449016a4bdc2d6f028b456f" } ] ],
+
     // MATBOCK Tarsier Eclipse
     "6b2cb7a64433d8c634b7aca4":  [ [ { "count": 55600,  "_tpl": "5449016a4bdc2d6f028b456f" } ] ],
 
@@ -4731,9 +4796,6 @@
 
     // ECOTI bracket - PVS-14 / N-15
     "6b2c76d04e1beefdb6e84129":  [ [ { "count": 15400,  "_tpl": "5449016a4bdc2d6f028b456f" } ] ],
-
-    // PNV-57E
-    "6b2d17e5a8780f28e5abf7ff":  [ [ { "count": 15600,  "_tpl": "5449016a4bdc2d6f028b456f" } ] ],
 
     // ECOTI bracket - PNV-57E
     "6b2cde2ecb68996cd4aa5cc2":  [ [ { "count": 15400,  "_tpl": "5449016a4bdc2d6f028b456f" } ] ],
@@ -5052,10 +5114,14 @@
     "c4e167037099b47bbaa0c107": 3, // PSQ-42
     "6b2cfeecdae0e90769de4361": 3, // Steiner AN/PVS-21
     "6b2c95b6cf74f0df8f61b381": 3, // Safran ECOTI clip-on thermal
+    "6b2f1b20c7a64d918e35f0a2": 1, // Shaw BRAIN counterweight pouch
+    "6b2ff4c1e7093ab25d8c6f42": 2, // PVS-31A battery pack
+    "6b2ff5d80a3f61c97be24d53": 1, // HEL-STAR 6 strobe
+    "6b2ff6e92b5074da8cf35e64": 2, // SureFire M300V helmet light
+    "6b2e07d15c48a96fe3b172d4": 3, // Holosun DRS-NV
     "6b2cb7a64433d8c634b7aca4": 2, // MATBOCK Tarsier Eclipse
     "6b2ccf8ab062dc69f84894cf": 2, // ECOTI bracket - PVS-31 / GPNVG-18
     "6b2c76d04e1beefdb6e84129": 2, // ECOTI bracket - PVS-14 / N-15
-    "6b2d17e5a8780f28e5abf7ff": 1, // PNV-57E
     "6b2cde2ecb68996cd4aa5cc2": 2, // ECOTI bracket - PNV-57E
     "6b2c4baa14a5b4ac6c94515c": 2, // ECOTI bracket - PNV-10T
     "69653b6560fcf0a0300ac547": 1, // Oakley Holbrook glasses  

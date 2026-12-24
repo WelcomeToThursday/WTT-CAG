@@ -3,27 +3,18 @@ using System.Collections.Generic;
 using System.Linq;
 using Comfort.Common;
 using EFT;
+using EFT.AssetsManager;
+using EFT.Interactive;
 using UnityEngine;
 using UnityEngine.Rendering;
+using WTT_CAG.Client.Core;
 using WTT_CAG.Client.Core.Thermal;
 using WTT_CAG.Client.Content.Thermals.Simulation;
 
 namespace WTT_CAG.Client.Content.Thermals.Fusion;
 
-// Glass for the thermal model. Window glass, visors, lenses and sight windows are opaque to long-wave
-// infrared: a thermal camera sees the glass itself, never what's behind it. The game draws glass as a
-// transparent surface, which leaves it out of the depth buffer and lets the scene model look straight
-// through it. Here every glass surface is
-//
-//   1. drawn into an occluder (the nearest glass's eye depth) that the heat layer depth-tests against,
-//      so people, weapons, blood and footprints behind glass are hidden; then
-//   2. drawn into the temperature image over whatever the scene model put there: mostly the glass's
-//      own temperature (near the air), plus a reflection of the sky or the surroundings that grows
-//      toward grazing angles (HeatLayer pass GLASS_TEMP).
-//
-// Glass is found by material: a material or shader whose name says glass, or a transparent material
-// on an object named as a window. The level is scanned once per raid, a slice per frame; weapons and
-// worn gear are added as the heat layer finds them.
+// Glass is opaque to long-wave infrared. It hides warm objects behind it and is drawn at its own temperature plus
+// a reflection. The level is scanned once per raid, a slice per frame, and grouped by map square for culling.
 internal static class ThermalGlass
 {
     private const int PassDepth = 3;
@@ -41,18 +32,28 @@ internal static class ThermalGlass
 
     public static readonly ThermalSetting<bool> Enabled = new() { Default = true };
 
-    private readonly struct Pane(Renderer renderer, int[] subMeshes)
+    public readonly struct Pane(Renderer renderer, int[] subMeshes)
     {
         public readonly Renderer Renderer = renderer;
         public readonly int[] SubMeshes = subMeshes;
     }
 
-    // Who found a pane outside the level scan; each rescans on its own clock.
-    public enum Source { Gear, Weapons }
+    private const float CellSize = 48f;
 
-    private static readonly List<Pane> Level = new();
-    private static readonly List<Pane>[] Dynamic = { new(), new() };
-    private static readonly HashSet<Renderer>[] DynamicSeen = { new(), new() };
+    // A square of the map and the fixed panes in it.
+    private sealed class Cell
+    {
+        public Bounds Bounds;
+        public readonly List<(Pane Pane, Bounds Bounds)> Panes = new();
+    }
+
+    private static readonly Dictionary<Vector2Int, Cell> CellAt = new();
+    private static readonly List<Cell> Cells = new();
+    private static readonly List<Pane> Moving = new();
+    private static readonly HashSet<List<Pane>> Owned = new();
+    private static readonly List<Material> Materials = new();
+    private static readonly List<int> GlassSubMeshes = new();
+    private static int _fixed;
     private static readonly List<Pane> Visible = new();
     private static readonly Dictionary<Material, bool> MaterialIsGlass = new();
     private static readonly HashSet<string> Names = new();
@@ -77,9 +78,10 @@ internal static class ThermalGlass
         if (world != _world)
         {
             _world = world;
-            Level.Clear();
-            foreach (var list in Dynamic) { list.Clear(); }
-            foreach (var set in DynamicSeen) { set.Clear(); }
+            CellAt.Clear();
+            Cells.Clear();
+            Moving.Clear();
+            _fixed = 0;
             MaterialIsGlass.Clear();
             Names.Clear();
             _pending = world != null ? UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None) : null;
@@ -94,41 +96,69 @@ internal static class ThermalGlass
         {
             var renderer = _pending[_pendingIndex];
 
-            if (TryPane(renderer, out var pane)) { Level.Add(pane); }
+            if (TryPane(renderer, out var pane)) { AddLevelPane(pane); }
         }
 
         if (_pendingIndex >= _pending.Length)
         {
-            Plugin.logger?.LogInfo($"[WTT-CAG] Thermal glass: {Level.Count} glass surface(s) in the level, by material: {string.Join(", ", Names.Take(12))}{(Names.Count > 12 ? ", ..." : "")}.");
+            Plugin.logger?.LogInfo($"[WTT-CAG] Thermal glass: {_fixed + Moving.Count} glass surface(s) in the level ({_fixed} fixed in {Cells.Count} squares, {Moving.Count} that can move), by material: {string.Join(", ", Names.Take(12))}{(Names.Count > 12 ? ", ..." : "")}.");
             _pending = null;
         }
     }
 
-    // From the heat layer's scans: weapons (optic lenses, sight windows) and worn gear (visors,
-    // goggles, glasses). Each source's list is cleared when that source rescans.
-    public static void BeginDynamicScan(Source source)
+    private static void AddLevelPane(in Pane pane)
     {
-        Dynamic[(int)source].Clear();
-        DynamicSeen[(int)source].Clear();
-    }
+        var renderer = pane.Renderer;
 
-    public static void Consider(Renderer? renderer, Source source)
-    {
-        if (!Enabled.Value || !renderer || !DynamicSeen[(int)source].Add(renderer!)) { return; }
-
-        if (TryPane(renderer, out var pane)) { Dynamic[(int)source].Add(pane); }
-    }
-
-    public static bool IsGlass(Renderer? renderer)
-    {
-        if (!renderer) { return false; }
-
-        foreach (var material in renderer!.sharedMaterials)
+        if (!renderer.isPartOfStaticBatch)
         {
-            if (IsGlassMaterial(material, renderer)) { return true; }
+            var item = renderer.GetComponentInParent<AssetPoolObject>(true);
+
+            // On a weapon or on someone: its owner's list has it.
+            if (item && (item is WeaponPrefab || item.GetComponentInParent<PlayerBody>(true) || item.GetComponentInParent<WeaponPrefab>(true))) { return; }
+
+            if (item || CanMove(renderer))
+            {
+                Moving.Add(pane);
+                return;
+            }
         }
 
-        return false;
+        var bounds = renderer.bounds;
+        var key = new Vector2Int(Mathf.FloorToInt(bounds.center.x / CellSize), Mathf.FloorToInt(bounds.center.z / CellSize));
+
+        if (CellAt.TryGetValue(key, out var cell))
+        {
+            cell.Bounds.Encapsulate(bounds);
+        }
+        else
+        {
+            cell = new Cell { Bounds = bounds };
+            CellAt.Add(key, cell);
+            Cells.Add(cell);
+        }
+
+        cell.Panes.Add((pane, bounds));
+        _fixed++;
+    }
+
+    private static bool CanMove(Renderer renderer)
+    {
+        return renderer.GetComponentInParent<WorldInteractiveObject>(true) || renderer.GetComponentInParent<Rigidbody>(true)
+            || renderer.GetComponentInParent<Animator>(true) || renderer.GetComponentInParent<Animation>(true);
+    }
+
+    // For something that keeps its own list (a weapon: optic lenses and sight windows; worn gear: visors,
+    // goggles, glasses). Own lends the list to the drawing, or takes it back.
+    public static void AddPane(Renderer? renderer, List<Pane> panes)
+    {
+        if (TryPane(renderer, out var pane)) { panes.Add(pane); }
+    }
+
+    public static void Own(List<Pane> panes, bool lend)
+    {
+        if (lend) { Owned.Add(panes); }
+        else { Owned.Remove(panes); }
     }
 
     private static bool TryPane(Renderer? renderer, out Pane pane)
@@ -137,29 +167,25 @@ internal static class ThermalGlass
 
         if (!renderer || renderer is not (MeshRenderer or SkinnedMeshRenderer)) { return false; }
 
-        var materials = renderer!.sharedMaterials;
-        List<int>? glass = null;
+        renderer!.GetSharedMaterials(Materials);
+        GlassSubMeshes.Clear();
 
-        for (var i = 0; i < materials.Length; i++)
+        for (var i = 0; i < Materials.Count; i++)
         {
-            if (IsGlassMaterial(materials[i], renderer)) { (glass ??= new List<int>()).Add(i); }
+            if (IsGlassMaterial(Materials[i], renderer)) { GlassSubMeshes.Add(i); }
         }
 
-        if (glass == null) { return false; }
+        if (GlassSubMeshes.Count == 0) { return false; }
 
-        var mesh = renderer switch
-        {
-            SkinnedMeshRenderer skinned => skinned.sharedMesh,
-            _ => renderer.GetComponent<MeshFilter>() is { } filter ? filter.sharedMesh : null
-        };
+        var mesh = WarmMesh.MeshOf(renderer);
 
         if (!mesh) { return false; }
 
-        glass.RemoveAll(i => i >= mesh!.subMeshCount);
+        GlassSubMeshes.RemoveAll(i => i >= mesh!.subMeshCount);
 
-        if (glass.Count == 0) { return false; }
+        if (GlassSubMeshes.Count == 0) { return false; }
 
-        pane = new Pane(renderer, glass.ToArray());
+        pane = new Pane(renderer, GlassSubMeshes.ToArray());
         return true;
     }
 
@@ -194,7 +220,7 @@ internal static class ThermalGlass
 
     // Before anything warm is drawn: the occluder. The temperature image is the active target, and is
     // again when this returns.
-    public static void DrawOccluders(CommandBuffer buffer, Camera camera, Plane[] planes, Material material, RenderTargetIdentifier heat, int width, int height, float rangeSq)
+    public static void DrawOccluders(CommandBuffer buffer, Camera camera, Plane[] planes, Material material, RenderTargetIdentifier heat, int width, int height, float rangeSq, bool goggles)
     {
         _occluderOn = false;
         Visible.Clear();
@@ -211,10 +237,11 @@ internal static class ThermalGlass
 
         // The device's own glass doesn't block it: a sight's camera sits inside the sight, behind its
         // lenses and window; the goggles' camera sits at the eye, behind the goggles' own lenses.
-        var own = camera.gameObject.name == FusionThermalZoneCamera.CameraObjectName ? GogglesOwnGlass : SightOwnGlass;
+        var own = goggles ? GogglesOwnGlass : SightOwnGlass;
 
-        Collect(Level, planes, origin, rangeSq, own * own);
-        foreach (var list in Dynamic) { Collect(list, planes, origin, rangeSq, own * own); }
+        CollectLevel(planes, origin, rangeSq, own * own);
+        Collect(Moving, planes, origin, rangeSq, own * own);
+        foreach (var panes in Owned) { Collect(panes, planes, origin, rangeSq, own * own); }
 
         if (Visible.Count == 0)
         {
@@ -258,6 +285,25 @@ internal static class ThermalGlass
         Visible.Clear();
     }
 
+    // Fixed panes never move, so where they are is known without asking the game: a square of the map
+    // first, then the pane, and only a pane in view is asked whether it is still there.
+    private static void CollectLevel(Plane[] planes, Vector3 origin, float rangeSq, float ownSq)
+    {
+        foreach (var cell in Cells)
+        {
+            if (cell.Bounds.SqrDistance(origin) > rangeSq || !GeometryUtility.TestPlanesAABB(planes, cell.Bounds)) { continue; }
+
+            foreach (var (pane, bounds) in cell.Panes)
+            {
+                if ((bounds.center - origin).sqrMagnitude > rangeSq || !GeometryUtility.TestPlanesAABB(planes, bounds)) { continue; }
+                if (bounds.SqrDistance(origin) < ownSq) { continue; }
+
+                // A broken window is disabled or gone.
+                if (ThermalHeatLayer.IsDrawn(pane.Renderer)) { Visible.Add(pane); }
+            }
+        }
+    }
+
     private static void Collect(List<Pane> panes, Plane[] planes, Vector3 origin, float rangeSq, float ownSq)
     {
         foreach (var pane in panes)
@@ -277,5 +323,11 @@ internal static class ThermalGlass
         }
     }
 
-    public static string Describe() => $"{Level.Count} level glass surface(s), {Dynamic[(int)Source.Weapons].Count} on weapons, {Dynamic[(int)Source.Gear].Count} on worn gear";
+    public static string Describe()
+    {
+        var owned = 0;
+        foreach (var panes in Owned) { owned += panes.Count; }
+
+        return $"{_fixed} fixed and {Moving.Count} movable level glass surface(s), {owned} on weapons and worn gear";
+    }
 }
